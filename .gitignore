@@ -1,0 +1,25 @@
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+
+# 开发过程中的临时文件（本地测试脚本 / 截图 / OCR 中间产物，不属于发布内容）
+_test_*.js
+_smoke_*.js
+validate.js
+_*.py
+_*.png
+_*.json
+_*.txt
+_*.tmp
+ocr_p1/
+
+# 听力音频：1.5GB、版权归原出版方，不入库（需自备，见 README）
+audio/
+*.mp3
+
+# 依赖（本项目无依赖，留作保险）
+node_modules/
