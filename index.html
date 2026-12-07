@@ -2938,23 +2938,41 @@ function renderUnknownList(){
   });
 }
 /* 做题区文字中把「不会」的词高亮；textContent 仍保持原文，不影响复制 */
-function appendVocabText(parent, text){
+/* 原卷斜体标记 ⟦i⟧…⟦/i⟧ → <i>。用 DOM 节点实现，不走 innerHTML，
+   这样生词高亮 / 右键查词 / 文本复制都照常工作。 */
+const ITALIC_RE = /⟦i⟧([\s\S]*?)⟦\/i⟧/g;
+/* 给走 innerHTML / esc() 的地方用：只剥标记，保留文字 */
+function plainText(s){ return String(s==null?"":s).replace(/⟦\/?i⟧/g,""); }
+function appendPlainText(parent, text){
   const str=String(text==null?"":text);
   if(!str) return;
   if(!unknownSet.size){ parent.appendChild(document.createTextNode(str)); return; }
-  const frag = document.createDocumentFragment ? document.createDocumentFragment() : parent;
   String(str).split(/([A-Za-z][A-Za-z'\-]*)/g).forEach(part=>{
     if(!part) return;
     const key=part.toLowerCase();
     if(/^[A-Za-z]/.test(part) && unknownSet.has(key)){
       const span=document.createElement("span"); span.className="unknown"; span.textContent=part;
       const hit=dictLookup(key); if(hit&&hit.entry) span.title=hit.entry[1];
-      frag.appendChild(span);
+      parent.appendChild(span);
     } else {
-      frag.appendChild(document.createTextNode(part));
+      parent.appendChild(document.createTextNode(part));
     }
   });
-  if(frag!==parent) parent.appendChild(frag);
+}
+function appendVocabText(parent, text){
+  const str=String(text==null?"":text);
+  if(!str) return;
+  if(str.indexOf("⟦i⟧")<0){ appendPlainText(parent,str); return; }
+  let pos=0, m;
+  ITALIC_RE.lastIndex=0;
+  while((m=ITALIC_RE.exec(str))!==null){
+    if(m.index>pos) appendPlainText(parent, str.slice(pos,m.index));
+    const i=document.createElement("i");
+    appendPlainText(i, m[1]);
+    parent.appendChild(i);
+    pos=m.index+m[0].length;
+  }
+  if(pos<str.length) appendPlainText(parent, str.slice(pos));
 }
 function onQuizContextMenu(ev){
   if(ev.target && ev.target.closest && ev.target.closest("textarea,input,[contenteditable=true]")) return;
@@ -3927,7 +3945,7 @@ function speak(text){
   if(!('speechSynthesis' in window)){ toast('当前浏览器不支持语音朗读'); return; }
   try{
     speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(String(text||'').replace(/（听力文字稿）/,''));
+    const u=new SpeechSynthesisUtterance(plainText(text).replace(/（听力文字稿）/,''));
     u.lang='zh-CN'; u.rate=0.95;
     speechSynthesis.speak(u);
   }catch(e){ toast('朗读失败：'+e.message); }
@@ -4520,7 +4538,7 @@ function renderOneGroup(g, area, standalone){
       if(showAns){
         const an=document.createElement("div"); an.className="analysis show";
         an.innerHTML=`<b>答案：</b>${esc(Array.isArray(q.answer)?q.answer.join(" / "):(q.answer||"（本题答案待填）"))}`+
-          `　|　<b>解析：</b>${esc(q.analysis||"（暂无解析）")}`;
+          `　|　<b>解析：</b>${esc(plainText(q.analysis)||"（暂无解析）")}`;
         card.appendChild(an);
       }
       paint();
@@ -4574,7 +4592,7 @@ function renderOneGroup(g, area, standalone){
       const ansTxt = q.answer
         ? esc(Array.isArray(q.answer)?q.answer.join(", "):q.answer)
         : '<span style="color:var(--err)">（本题答案待填）</span>';
-      an.innerHTML=`<b>答案：</b>${ansTxt}　|　<b>解析：</b>${esc(q.analysis||"（暂无解析）")}`;
+      an.innerHTML=`<b>答案：</b>${ansTxt}　|　<b>解析：</b>${esc(plainText(q.analysis)||"（暂无解析）")}`;
       card.appendChild(an);
     }
     block.appendChild(card);
@@ -4845,7 +4863,7 @@ function renderQGridAll(box){
     const el=qAllCells.get(q.id); if(!el) return;
     qCellClass(el, q, q.id===cid);
     el.title=`总题号 ${i+1}　${q.year?q.year+"年 ":""}${q.session||""} ${volLabel(q.volume)}　${q.section}　`
-      + (q.stem||"（听力题，题干在音频中）").slice(0,24);
+      + (plainText(q.stem)||"（听力题，题干在音频中）").slice(0,24);
   });
   if(cap){
     const idx = cid ? allQ.findIndex(q=>q.id===cid) : -1;
@@ -4886,8 +4904,8 @@ function renderMarks(){
   [...markSet].forEach(id=>{
     const q=BANK.questions.find(x=>x.id===id); if(!q) return;
     const d=document.createElement("div"); d.className="markitem";
-    d.innerHTML=`<b>[${esc(q.section)}]</b> ${esc((q.stem||"（听力题，题干在音频中）").slice(0,28))}…`;
-    d.title=q.stem||`${q.section}${q.id? " · "+q.id : ""}`;
+    d.innerHTML=`<b>[${esc(q.section)}]</b> ${esc((plainText(q.stem)||"（听力题，题干在音频中）").slice(0,28))}…`;
+    d.title=plainText(q.stem)||`${q.section}${q.id? " · "+q.id : ""}`;
     d.onclick=()=>{
       const i=findGroupIdx(id);
       if(i>=0){
@@ -4963,10 +4981,10 @@ function showResult(r){
       const q=list.find(x=>x.id===id); if(!q) return;
       const u=answers[id];
       const div=document.createElement("div"); div.className="wrongitem";
-      div.innerHTML=`<div class="wq">[${esc(q.section)}${q.sub? " · "+esc(q.sub) : ""}] ${esc(q.stem)}</div>`+
+      div.innerHTML=`<div class="wq">[${esc(q.section)}${q.sub? " · "+esc(q.sub) : ""}] ${esc(plainText(q.stem))}</div>`+
         `<div class="wa">你的答案：${esc(Array.isArray(u)?(u.length?u.join(", "):"未答"):(u||"未答"))}</div>`+
         `<div class="wc">正确答案：${esc(Array.isArray(q.answer)?q.answer.join(", "):q.answer)}</div>`+
-        `<div class="note">${esc(q.analysis||"")}</div>`;
+        `<div class="note">${esc(plainText(q.analysis))}</div>`;
       wl.appendChild(div);
     });
   }
