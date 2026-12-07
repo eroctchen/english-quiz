@@ -1094,6 +1094,13 @@
 
   /* ---------- 初始化 ---------- */
   (function init() {
+    // 题库词条数从实际词库读取，不在 HTML 里写死（词库 build 后会变）
+    try {
+      const totalEl = $("#stat-total");
+      if (totalEl && E && E.INDEX && E.INDEX.byWord) {
+        totalEl.textContent = E.INDEX.byWord.size.toLocaleString("en-US");
+      }
+    } catch (e) {}
     const p = loadPrefs();
     if (p.total) {
       const c = els.countChips.find((x) => +x.dataset.count === p.total);
