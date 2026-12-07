@@ -4610,7 +4610,11 @@ function renderGroup(){
   renderOneGroup(g, area, false);
   $("#prevBtn").disabled = gIdx===0;
   $("#nextBtn").disabled = gIdx===groups.length-1;
-  if(penOn){ penCur=null; drawing=false; resizeCanvas(); }   // 切篇：丢掉半截笔画，画布按新高度重铺
+  /* 切篇：丢掉半截笔画。无论画笔开关，都必须按新篇的 key 重绘画布——
+     fitCanvas() 在尺寸没变时会直接返回，若只靠它，上一篇的笔迹会残留在画布上。 */
+  penCur=null; drawing=false;
+  redrawCanvas();
+  if(penOn) resizeCanvas();
   saveSession();
 }
 
