@@ -7032,7 +7032,7 @@ window.WORDBANK = {
     ["skillful", "adj.", "技术好的；熟练的", 3],
     ["hillside", "n.", "山坡；山腹", 3],
     ["outgoing", "adj.", "外向的；即将卸任的", 3],
-    ["diagnose", "v.", "诊断", 3],
+    ["diagnose", "v.", "诊断", 3],["diagnosable","adj.","可诊断的",3],
     ["slippery", "adj.", "滑溜溜的；狡猾的", 3],
     ["yearning", "n.", "渴望；向往", 3],
     ["mosquito", "n.", "蚊子", 3],

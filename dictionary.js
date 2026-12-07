@@ -3020,6 +3020,7 @@ window.CET_DICT = {
 "dexterity":["n.","灵巧；敏捷",3],
 "dexterous":["adj.","灵巧的；敏捷的；惯用右手的",2],
 "diabetes":["n.","糖尿病",3],
+"diagnosable":["adj.","可诊断的",3],
 "diagnose":["v.","诊断",3],
 "diagonal":["adj.","斜线的；对角线的",2],
 "diagram":["n.","图表；示意图",3],
@@ -13133,4 +13134,4 @@ window.CET_DICT = {
 "zoom":["v.","猛增",3],
 "zulu":["n.","祖鲁人；祖鲁语",4]
 };
-window.CET_DICT_META = {"count": 13129, "cet4Matched": 4262, "cet4Total": 5339, "added": {"四级乱序": {"total": 3739, "new": 52}, "雅思": {"total": 3427, "new": 283}, "四级": {"total": 4025, "new": 963}, "八级": {"total": 684, "new": 203}, "考研": {"total": 1341, "new": 7}, "六级": {"total": 2078, "new": 216}}, "skipped": []};
+window.CET_DICT_META = {"count": 13130, "cet4Matched": 4262, "cet4Total": 5339, "added": {"四级乱序": {"total": 3739, "new": 52}, "雅思": {"total": 3427, "new": 283}, "四级": {"total": 4025, "new": 963}, "八级": {"total": 684, "new": 203}, "考研": {"total": 1341, "new": 7}, "六级": {"total": 2078, "new": 216}}, "skipped": []};

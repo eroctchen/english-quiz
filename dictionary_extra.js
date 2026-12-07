@@ -2103,6 +2103,7 @@ window.CET_DICT_EXTRA = {
 "dew":["du","四级乱序",[["The dew gathered on the leaves.","露水在叶片上聚集。"]],["drop","gutta","get wet","moisten"],["dewy","dewiness"]],
 "dewdrop":["'dudrɑp","四级",[["dewdrops sparkling in the morning sunlight","晨曦中闪烁的露珠"]],[],[]],
 "dexterous":["'dɛkstrəs","八级",[["dextrous use of the needle","灵巧的针法"]],["sharp","fly","neat","quick"],["dexter","dexterously","dexterity"]],
+"diagnosable":["ˌdaɪəɡˈnəʊsəbl","真题补充",[["A diagnosable mental health condition can be treated early.","可诊断出的心理健康问题可以及早治疗。"]],["detectable","identifiable"],["diagnose","diagnosis","diagnostic"]],
 "diagnose":[",daɪəɡ'nos","雅思 / 四级 / 考研 / 六级",[["How did they diagnose you?","他们怎么给你的诊断的？"],["What tools do you need to help you diagnose the problem, and where do you get them?","您需要什么工具来帮助您诊断问题，可以从哪里获得这些工具？"]],["tell","figure out","judge of","pass upon"],["diagnostic","diagnosis","diagnostics","diagnosing"]],
 "diagram":["'daɪəɡræm","四级乱序 / 雅思",[["a diagram of the heating system","供热系统示意图"],["...a circuit diagram.","…电路图。"]],["chart","graph"],["diagrammatic","diagrammatical","diagrammatically"]],
 "dial":["'daɪəl","四级乱序 / 雅思",[["The lighted dial of her watch said 1.20.","她手表上的夜光表面显示时间为1点20分。"],["I think I dialed the wrong number.","我想我拨错号码了。"]],["rotating disc","turntable"],[]],
@@ -8480,4 +8481,4 @@ window.CET_DICT_EXTRA = {
 "zone":["zon","四级乱序",[["San Francisco and Tokyo are both located in earthquake zones.","旧金山和东京都位于地震带。"],["The government has set up a special economic zone to promote private enterprise.","政府设立了一个经济特区来推动私营企业的发展。"]],["region","area","section","corner","environ","circle round"],["zonal"]],
 "zoology":["zəu'ɔlədʒi, zu:-","雅思 / 四级",[["The scholarship money she won helped her attend Cornell University, where she majored in zoology.","她赢得的奖学金帮助她上康奈尔大学，在那里他主修动物学。"]],["fauna"],["zoological","zoo","zoologist"]]
 };
-window.CET_DICT_EXTRA_META = {"count": 8477, "skipped": []};
+window.CET_DICT_EXTRA_META = {"count": 8478, "skipped": []};
