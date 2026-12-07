@@ -14,6 +14,17 @@
 
 适合考前刷题、通勤路上用手机做题、或者给同学传一份一起用。
 
+## 界面预览
+
+| | |
+|---|---|
+| **首页 · 开始答题** | **答题界面** |
+| ![首页](./docs/screenshots/01-home.png) | ![答题](./docs/screenshots/02-quiz.png) |
+| **设置 · 题库/导入**（进度备份、题库导入、词汇测试入口） | **设置 · 关于** |
+| ![题库导入](./docs/screenshots/03-settings-bank.png) | ![关于](./docs/screenshots/04-settings-about.png) |
+| **词汇量测试**（四六级词库 · Rasch 模型） | |
+| ![词汇量测试](./docs/screenshots/05-vocab-test.png) | |
+
 ## 功能
 
 ### 做题
@@ -34,7 +45,7 @@
 
 ### 查词与生词
 
-- **右键查词**：选中单词右键即查，支持词形还原（running → run、studies → study）；词库里没有时给出相近词推荐
+- **右键查词**：题干 / 选项 / 解析里都能查，可选中后右键，也可直接在词上右键；支持词形还原（running → run、studies → study）；词库里没有时给出相近词推荐
 - **生词本**：一键把词标记为「不会」，集中复习
 - **内置词库**：CET4 / CET6 / 考研 / 高考 / IELTS / Level4 / Level8 等
 

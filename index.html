@@ -129,6 +129,8 @@
   .opt.used{opacity:.6;border-style:dashed;cursor:pointer;background:#fafbfc}
   .opt.used:hover{border-color:var(--line);transform:none}
   .opt .usedtag{display:inline-block;margin-left:8px;font-size:11px;color:#b4761f;background:#fff3e0;border:1px solid #f0d9a8;border-radius:10px;padding:1px 8px;font-weight:600;vertical-align:1px}
+  /* 选项文字可选中，才能选中后右键查词；点选答案仍走 onclick，不冲突 */
+  .opt,.opt .mk{user-select:text;-webkit-user-select:text}
   .analysis{margin-top:10px;padding:10px 12px;background:#f0f7ff;border-radius:8px;font-size:13.5px;color:#1f4e79;line-height:1.6;display:none}
   .analysis.show{display:block}
   /* ---- 填词类（语法填空 / 短文改错 / 单词拼写）：输入框作答 ---- */
@@ -579,22 +581,15 @@
       <button class="btn ghost mini" id="clearUnknownBtn" style="width:100%;margin-top:6px">清空生词本</button>
     </details>
     <hr>
-    <h3>进度备份</h3>
-    <div class="import-box">
-      <button class="btn sec" id="exportProgBtn" style="width:100%">⬇ 导出全部进度</button>
-      <button class="btn ghost" id="importProgBtn" style="width:100%;margin-top:6px">⬆ 导入进度</button>
-      <input type="file" id="progFile" accept=".json,application/json" style="display:none">
-      <div class="note" id="progNote">作答、已做、标记、错题本、批改结果、做题记录、成绩历史打包成一个文件。换电脑 / 换打开方式后导入即可接着做。</div>
-    </div>
-    <hr>
-    <h3>导入真题题库</h3>
-    <div class="import-box">
-      <input type="file" id="fileInput" accept=".json,application/json" style="font-size:12px">
-      <div class="note">选择 JSON 题库（格式见 template.json）。真题按 年-月-卷 组织后，右侧结构树自动分级。</div>
-      <textarea id="pasteArea" placeholder='{"meta":{...},"questions":[...]} 或 直接是数组 [...]'></textarea>
-      <button class="btn sec" id="loadPaste" style="margin-top:6px;width:100%">载入粘贴的题库</button>
-    </div>
+    <button class="btn ghost" id="sideOpenSettings" style="width:100%">⚙ 备份与题库导入</button>
     <div class="note" id="srcNote"></div>
+    <!-- 真实控件保留在 DOM 中供设置页调用，界面已移入 设置 → 题库/导入 -->
+    <div style="display:none" aria-hidden="true">
+      <button id="exportProgBtn"></button><button id="importProgBtn"></button>
+      <input type="file" id="progFile" accept=".json,application/json">
+      <input type="file" id="fileInput" accept=".json,application/json">
+      <textarea id="pasteArea"></textarea><button id="loadPaste"></button>
+    </div>
   </aside>
 
   <!-- 中间：答题 -->
@@ -760,20 +755,31 @@
       <!-- ④ 题库 / 导入 -->
       <section class="set-pane hidden" data-pane="bank">
         <div class="stat" id="setBankStat" style="margin-bottom:10px"></div>
-        <div class="set-row"><label>导入真题题库</label>
-          <div class="row">
-            <button class="btn sec mini" id="setBankImportFile">📂 选择 JSON 文件</button>
-            <button class="btn ghost mini" id="setBankPaste">📋 粘贴 JSON</button>
-          </div>
-          <div class="note" id="setBankSrc" style="margin-top:6px"></div>
-        </div>
-        <hr class="set-hr">
-        <div class="set-row"><label>进度备份（作答 / 错题 / 标记 / 记录 / 设置 / 批注）</label>
+
+        <div class="set-row"><label>进度备份</label>
           <div class="row">
             <button class="btn sec mini" id="setProgExport">⬇ 导出全部进度</button>
             <button class="btn ghost mini" id="setProgImport">⬆ 导入进度</button>
           </div>
-          <div class="note" style="margin-top:6px">备份文件<b>不含</b> API Key；换电脑后导入即可接着做。</div>
+          <div class="note" style="margin-top:6px">作答、已做、标记、错题本、批改结果、做题记录、成绩历史打包成一个文件。换电脑 / 换打开方式后导入即可接着做。备份文件<b>不含</b> API Key。</div>
+        </div>
+        <hr class="set-hr">
+
+        <div class="set-row"><label>导入真题题库</label>
+          <div class="note" style="margin:0 0 8px">选择 JSON 题库（格式见下）。真题按 年-月-卷 组织后，结构树自动分级。</div>
+          <input type="file" id="setFileInput" accept=".json,application/json" style="font-size:12px;width:100%">
+          <textarea id="setPasteArea" placeholder='{"meta":{...},"questions":[...]} 或 直接是数组 [...]' style="width:100%;min-height:80px;margin-top:8px"></textarea>
+          <div class="row" style="margin-top:6px">
+            <button class="btn sec mini" id="setLoadPaste">载入粘贴的题库</button>
+          </div>
+          <div class="note" style="margin-top:8px;font-family:ui-monospace,monospace">{ "meta": { ... }, "questions": [ ... ] } 或直接是数组 [ ... ]</div>
+          <div class="note" id="setBankSrc" style="margin-top:6px"></div>
+        </div>
+        <hr class="set-hr">
+
+        <div class="set-row"><label>词汇量测试</label>
+          <div class="note" style="margin:0 0 8px">独立的词汇量测试（四六级词库、辨析题、词汇档案），打开新页面使用。</div>
+          <button class="btn mini" id="openVocabTest">📊 打开词汇量测试</button>
         </div>
         <hr class="set-hr">
         <div class="set-row"><label>清理</label>
@@ -888,7 +894,7 @@
           <div class="note" style="margin:0">
             <b>做题</b>：听力 / 完形 / 阅读 / 七选五 / 排序 / 标题匹配 / 语法填空 / 短文改错 / 作文 / 翻译，四六级、考研、高考题型全覆盖<br>
             <b>批改</b>：客观题自动判分（支持 CET 原始分口径）；主观题自评或接 AI 批改（评语 + 改进建议 + 建议分数）<br>
-            <b>复习</b>：错题本、生词本、右键查词（含词形还原）、每日热力图、答题记录<br>
+            <b>复习</b>：错题本、生词本、右键查词（题干 / 选项 / 解析均可，含词形还原）、每日热力图、答题记录<br>
             <b>顺手</b>：画笔批注、字号行距、手机平板竖屏、题库导入、进度备份
           </div>
         </div>
@@ -1432,6 +1438,8 @@ function bindSettings(){
   const open=()=>{ fillSettingsUI(); setSettingsTab(setTabCur); if(mask) mask.classList.remove("hidden"); };
   const close=()=>{ if(mask) mask.classList.add("hidden"); };
   const sb=document.getElementById("settingsBtn"); if(sb) sb.onclick=open;
+  const sob=document.getElementById("sideOpenSettings");
+  if(sob) sob.onclick=()=>{ setSettingsTab("bank"); open(); };
   ["settingsClose","settingsDone"].forEach(id=>{ const b=document.getElementById(id); if(b) b.onclick=close; });
   if(mask) mask.onclick=ev=>{ if(ev && ev.target===mask) close(); };
   if(document.addEventListener) document.addEventListener("keydown", ev=>{ if(ev && ev.key==="Escape") close(); });
@@ -1496,20 +1504,29 @@ function bindSettings(){
   };
   const tp=document.getElementById("setTimerPause");
   if(tp) tp.onchange=()=>setSettingsFromUI(false);
-  /* ---- 题库子页：入口都转调左栏已有的按钮，逻辑只有一份 ---- */
-  const bi=document.getElementById("setBankImportFile");
-  if(bi) bi.onclick=()=>{ close(); const f=document.getElementById("fileInput"); if(f) f.click(); };
-  const bp=document.getElementById("setBankPaste");
-  if(bp) bp.onclick=()=>{
-    close();
-    const ta=document.getElementById("pasteArea");
-    if(ta){ if(ta.scrollIntoView) ta.scrollIntoView({block:"center"}); if(ta.focus) ta.focus(); }
-    toast("已定位到左侧「粘贴题库」输入框");
-  };
+  /* ---- 题库子页：控件就在本页，直接调用同一套逻辑 ---- */
   const pe=document.getElementById("setProgExport");
-  if(pe) pe.onclick=()=>{ const b=document.getElementById("exportProgBtn"); if(b) b.click(); };
+  if(pe) pe.onclick=exportProgress;
   const pi=document.getElementById("setProgImport");
-  if(pi) pi.onclick=()=>{ const b=document.getElementById("importProgBtn"); if(b) b.click(); };
+  if(pi) pi.onclick=()=>{ const f=document.getElementById("progFile"); if(f) f.click(); };
+  const sf=document.getElementById("setFileInput");
+  if(sf) sf.onchange=e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const rd=new FileReader();
+    rd.onload=()=>{ try{ importBank(JSON.parse(rd.result)); }catch(err){ toast("JSON 解析失败："+err.message); } };
+    rd.readAsText(f,"utf-8"); e.target.value="";
+  };
+  const sl=document.getElementById("setLoadPaste");
+  if(sl) sl.onclick=()=>{
+    const ta=document.getElementById("setPasteArea");
+    const t=ta && ta.value.trim(); if(!t){ toast("请先粘贴内容"); return; }
+    try{ importBank(JSON.parse(t)); if(ta) ta.value=""; }catch(err){ toast("JSON 解析失败："+err.message); }
+  };
+  const vt=document.getElementById("openVocabTest");
+  if(vt) vt.onclick=()=>{
+    try{ window.open("vocab-test/index.html","_blank","noopener"); }
+    catch(e){ toast("打开失败，请手动打开 vocab-test/index.html"); }
+  };
   const cw=document.getElementById("setClearWrong");
   if(cw) cw.onclick=()=>{ const b=document.getElementById("clearWrongBtn"); if(b) b.click(); renderBankPane(); };
   const cu=document.getElementById("setClearUnknown");
@@ -2792,6 +2809,47 @@ function lookupSelection(){
   for(const t of toks){ const hit=dictLookup(t); if(hit) return hit; }
   return {word:toks[0].toLowerCase(), entry:null, typed:toks[0]};
 }
+/* 光标下的英文单词：选项/词库是 button 或 draggable span，没法先选中再右键，
+   所以右键时按坐标取文字节点里的词，做到「指哪查哪」。 */
+function wordAtPoint(x,y){
+  let node=null, off=0;
+  try{
+    if(document.caretRangeFromPoint){
+      const r=document.caretRangeFromPoint(x,y);
+      if(r){ node=r.startContainer; off=r.startOffset; }
+    }else if(document.caretPositionFromPoint){
+      const p=document.caretPositionFromPoint(x,y);
+      if(p){ node=p.offsetNode; off=p.offset; }
+    }
+  }catch(e){}
+  if(!node || node.nodeType!==3) return null;
+  const t=String(node.textContent||"");
+  let a=off, b=off;
+  while(a>0 && /[A-Za-z'\-]/.test(t.charAt(a-1))) a--;
+  while(b<t.length && /[A-Za-z'\-]/.test(t.charAt(b))) b++;
+  const w=t.slice(a,b).replace(/^[^A-Za-z]+|[^A-Za-z]+$/g,"");
+  return w.length>1 ? w : null;
+}
+/* 右键查词：优先用选中的文字；没选中就查光标底下的词 */
+function lookupContext(ev){
+  const bySel=lookupSelection();
+  if(bySel) return bySel;
+  const w=wordAtPoint((ev&&ev.clientX)||0, (ev&&ev.clientY)||0);
+  if(!w) return null;
+  const hit=dictLookup(w);
+  return hit || {word:w.toLowerCase(), entry:null, typed:w};
+}
+/* 在选项里拖选文字时，别顺手把答案也选了 */
+function selectionInside(el){
+  try{
+    const s=window.getSelection && window.getSelection();
+    if(!s || s.isCollapsed || !String(s.toString()).trim()) return false;
+    return !!(el.contains && (el.contains(s.anchorNode) || el.contains(s.focusNode)));
+  }catch(e){ return false; }
+}
+function clearTextSelection(){
+  try{ const s=window.getSelection && window.getSelection(); if(s && s.removeAllRanges) s.removeAllRanges(); }catch(e){}
+}
 function vocabPopup(){
   if(vocabPop && vocabPop.parentNode) return vocabPop;
   vocabPop=document.createElement("div");
@@ -2900,8 +2958,8 @@ function appendVocabText(parent, text){
 }
 function onQuizContextMenu(ev){
   if(ev.target && ev.target.closest && ev.target.closest("textarea,input,[contenteditable=true]")) return;
-  const hit=lookupSelection();
-  if(!hit) return;                       // 没有选中英文词时保留浏览器原生菜单
+  const hit=lookupContext(ev);
+  if(!hit) return;                       // 没选中、光标下也没有英文词时保留浏览器原生菜单
   if(ev.preventDefault) ev.preventDefault();
   showVocabMenu(hit, ev.clientX||0, ev.clientY||0);
 }
@@ -3501,7 +3559,7 @@ function init(){
   bindQuizVocab();           // 做题区右键查词（浮层全局关闭逻辑只绑一次）
   if(!BANK){
     $("#headMeta").textContent = "未检测到题库";
-    $("#srcNote").textContent = "请将 bank.js 与本文件放同一目录，或通过下方导入题库。";
+    $("#srcNote").textContent = "请将 bank.js 与本文件放同一目录，或在设置中导入题库。";
     renderStat(0); renderFilters(); bindSetup(); renderRight(); renderRecords(); return;
   }
   $("#headMeta").textContent = `${BANK.meta.title} · 共 ${BANK.questions.length} 题`;
@@ -3993,6 +4051,7 @@ function renderBankedCloze(g, area, showAns){
         }
         o.onclick=()=>{
           if(showAns) return;
+          if(selectionInside(o)){ clearTextSelection(); return; }
           if(answers[q.id]===item.letter) clearCloze(g,q.id);
           else placeCloze(g,q.id,item.letter);
         };
@@ -4024,6 +4083,7 @@ function renderBankedCloze(g, area, showAns){
       chip.addEventListener("dragend",()=>chip.classList.remove("dragging"));
       chip.onclick=()=>{
         if(chip._suppressClick){ chip._suppressClick=false; return; }
+        if(selectionInside(chip)){ clearTextSelection(); return; }
         document.querySelectorAll(".wbchip.picked").forEach(c=>c.classList.remove("picked"));
         if(clozePick===item.letter){ clozePick=null; }
         else { clozePick=item.letter; chip.classList.add("picked"); }
@@ -4484,6 +4544,7 @@ function renderOneGroup(g, area, standalone){
       }
       o.onclick=()=>{
         if(showAns) return;
+        if(selectionInside(o)){ clearTextSelection(); return; }
         // 匹配类：选项已被本篇其它题占用
         if(!isMulti && mMode){
           const who = longUsed[key];
@@ -5473,7 +5534,7 @@ function importBank(obj){
   // 而清空会把「已做/标记」进度一起丢掉（重复导入同一份题库时最明显）。
   curFilter={section:null,year:null,session:null,volume:null}; setMode("all");
   $("#headMeta").textContent=`${meta.title} · 共 ${good.length} 题`;
-  $("#srcNote").textContent="已导入："+meta.title;
+  $("#srcNote").textContent="已导入："+meta.title; renderBankPane();
   renderStat(good.length); renderFilters(); renderHistory(); renderRight();
   showResumeBanner();          // 换题库后按新的 source 判断是否还有可恢复的进度
   toast(`导入成功：${good.length} 题` + (noAns? `（其中 ${noAns} 题待填答案，仅可练习、不判分）`:``));

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- CSP：零依赖静态站，只允许同源脚本/样式；unsafe-inline 仅供 HTML 内联 style 属性 -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'">
+<title>英语词汇量测试 · Vocabulary Size Test</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="bg-orbs" aria-hidden="true">
+  <span class="orb orb-a"></span>
+  <span class="orb orb-b"></span>
+  <span class="orb orb-c"></span>
+</div>
+
+<main class="shell">
+
+  <!-- ===================== 首页 ===================== -->
+  <section class="screen active" id="screen-home">
+    <header class="hero">
+      <div class="badge">
+        <span class="badge-dot"></span>
+        Rasch 3PL 心理测量模型 · 自适应升序出题
+      </div>
+      <h1>测一测你的<br><em>英语词汇量</em></h1>
+      <p class="hero-sub">
+        单词按<b>由易到难</b>逐层呈现，题目难度同时考虑英文层级与
+        <b>中文释义的常见度</b>。全程用 3PL（Rasch）模型做极大似然估计，
+        并计入猜测概率，给出<b>带置信区间的词汇量估算值</b>。
+      </p>
+
+      <div class="stats">
+        <div class="stat"><b>20</b><span>难度层级</span></div>
+        <div class="stat"><b id="stat-total">3,172</b><span>题库词条</span></div>
+        <div class="stat"><b>±640 词</b><span>30 题测量误差</span></div>
+      </div>
+    </header>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>测试设置</h2>
+        <p>选择起始等级与题量</p>
+      </div>
+
+      <div class="setting-group">
+        <label class="setting-label">起始等级</label>
+        <div class="count-row">
+          <button class="start-chip on" data-start="1" type="button">自动（从 L1 起）</button>
+          <button class="start-chip" data-start="4" type="button">L4 起</button>
+          <button class="start-chip" data-start="8" type="button">L8 起</button>
+        </div>
+        <p class="setting-hint">已有大致水平可直接从对应层级起步（L4 适合四级水平、L8 适合六级水平），省去前面的简单题。</p>
+      </div>
+
+      <div class="setting-group">
+        <label class="setting-label">题量</label>
+        <div class="count-row">
+          <button class="count-chip on" data-count="30" type="button">30 题</button>
+          <button class="count-chip" data-count="50" type="button">50 题</button>
+          <button class="count-chip" data-count="100" type="button">100 题（精测）</button>
+        </div>
+        <p class="time-estimate" id="time-estimate">30 题 · 约 2.3–4.5 分钟</p>
+        <p class="setting-hint">题量越多，每层抽到的题越多，曲线越平滑、估计越稳。30 题够摸底，50 题适合严谨评估。<br>
+          所有题量都采用<b>两段式</b>：前段按泊松先验把题铺到各层（<b>概率越低 → 题目越多</b>），
+          给出<b>粗略等级</b>；后段集中在粗略等级及其上下各一层<b>反复精修</b>，把等级测准（信息量在能力边界处最大）。</p>
+      </div>
+
+      <div class="setting-group" style="margin-bottom:16px">
+        <label class="setting-label">答题节奏</label>
+        <label class="switch-row">
+          <input type="checkbox" id="opt-autojump" checked>
+          <span class="switch"></span>
+          <span class="switch-text">答完自动跳下一题<em>看完反馈后自动进入下一题，按 Enter 可立即继续</em></span>
+        </label>
+      </div>
+
+      <button class="btn-primary" id="btn-start" type="button">
+        开始测试 <span class="btn-arrow">→</span>
+      </button>
+
+      <div class="panel-split">
+        <button class="btn-ghost" id="btn-history" type="button">📋 历史记录</button>
+        <button class="btn-ghost" id="btn-profile" type="button">📚 词汇档案</button>
+      </div>
+
+      <!-- 词汇档案概览：已测总数 + 五类状态分布 -->
+      <div class="profile-card" id="profile-card">
+        <div class="pc-head">
+          <h3>我的词汇档案</h3>
+          <span class="pc-total" id="pc-total">已测 0 / 0 词</span>
+        </div>
+        <div class="pc-bar" id="pc-bar"></div>
+        <div class="pc-legend" id="pc-legend"></div>
+        <p class="pc-note" id="pc-note"></p>
+      </div>
+
+      <div class="how">
+        <h3>测试原理</h3>
+        <ul>
+          <li><b>难度四要素</b>：英文层级 + 中文释义频率偏移 + 辨析加成 + 回忆补偿。同一个英文词，中文释义越生僻题目越难——这更贴近真实阅读体验。</li>
+          <li><b>两种方向</b>：正向题（英文选释义）考察识别；约 17–19% 的反选题（中文选英文）考察主动回忆，后者更难，也更能暴露"见过但不会"的词。</li>
+          <li><b>不会就说不会</b>：四选一下方有「都不会」出口，不必硬猜。不弃权时不会的题有 1/4 会蒙对并抬高估计；允许弃权后蒙对率降为 0，实测可把误差降低 12–21%。</li>
+          <li><b>先验驱动的两段式出题</b>：用户水平被建模为服从<b>泊松分布</b>（众数在 L4）。前段按先验把题铺到各层——<b>先验概率越低的层题目越多</b>，保证低概率区被可靠排除、高阶用户不被漏判；后段集中在能力边界反复精修，把等级测准。</li>
+          <li><b>3PL 抗虚高</b>：四选一模式计入 25% 猜测下界。即便你偶然猜对几道高级词，也不会显著抬高整体估计值。</li>
+          <li><b>难度封顶</b>：当连续 5 个层级的总平均正确率低于 15%，说明已明显够不到这个难度段，出题停止上升——不再出现更高层的题，避免堆大量注定答错的题目。</li>
+          <li><b>排除法提醒</b>：四选一中认识 3 个选项就能靠排除法答对。若检测到这种作答倾向，结果页会明确提示，此时估计值需打折扣看待。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 答题页 ===================== -->
+  <section class="screen" id="screen-quiz">
+    <div class="quiz-top">
+      <div class="progress-wrap">
+        <div class="progress-track"><div class="progress-bar" id="progress-bar"></div></div>
+        <span class="progress-text" id="progress-text">第 1 / 80 题</span>
+      </div>
+      <div class="timer" id="timer-text">00:00</div>
+    </div>
+
+    <div class="qcard">
+      <div class="qcard-meta">
+        <span class="level-tag" id="level-tag">Level 1</span>
+        <span class="discrim-tag" id="discrim-tag" title="形近/近义辨析题">辨析</span>
+        <span class="reverse-tag" id="reverse-tag" title="反选题：看中文选英文，考察主动回忆">反选</span>
+        <span class="level-hint" id="level-hint"></span>
+        <span class="phase-tag" id="phase-tag" style="display:none"></span>
+      </div>
+
+      <!-- 100 题精测：进入第二阶段时显示前 60 题的粗略等级 -->
+      <div class="phase-notice" id="phase-notice" style="display:none"></div>
+
+      <div class="word-wrap">
+        <h2 class="word" id="word-text">—</h2>
+        <span class="pos" id="word-pos"></span>
+      </div>
+
+      <div class="options-box" id="options-box"></div>
+
+      <!--
+        四选一的「不会」出口：
+        独立于 4 个释义选项，不占用选项位（猜测底仍是 4 选 1 的 25%）。
+        作用是不逼用户瞎猜——诚实弃权会得到更可信的估计。
+      -->
+      <div class="dontknow-wrap" id="dontknow-wrap">
+        <button class="btn-dontknow" id="btn-dontknow-choice" type="button">
+          都不会 <kbd>E</kbd>
+        </button>
+        <span class="dontknow-hint">四选一不必硬猜，点这里直接看答案</span>
+      </div>
+
+      <div class="recall-box" id="recall-box">
+        <p class="recall-q">你认识这个词吗？</p>
+        <div class="recall-btns">
+          <button class="btn-recall yes" id="btn-know" type="button">认识 <kbd>1</kbd></button>
+          <button class="btn-recall no" id="btn-dont-know" type="button">不认识 <kbd>2</kbd></button>
+        </div>
+      </div>
+
+      <div class="feedback" id="feedback">
+        <span id="feedback-text"></span>
+      </div>
+
+      <button class="btn-next" id="btn-next" type="button"><span id="btn-next-text">下一题</span> <kbd>↵</kbd></button>
+    </div>
+
+    <button class="btn-quit" id="btn-quit" type="button">提前结束并查看结果</button>
+  </section>
+
+  <!-- ===================== 结果页 ===================== -->
+  <section class="screen" id="screen-result">
+    <div class="res-hero">
+      <p class="res-eyebrow">你的估算词汇量</p>
+      <div class="res-number"><span id="res-vocab">0</span><em>词</em></div>
+      <p class="res-ci" id="res-ci"></p>
+
+      <div class="res-badges">
+        <div class="rb"><span>能力层级</span><b id="res-level">—</b></div>
+        <div class="rb"><span>对应类型</span><b id="res-level-name">—</b></div>
+        <div class="rb"><span>正确率</span><b id="res-accuracy">—</b></div>
+        <div class="rb"><span>总用时</span><b id="res-time">—</b></div>
+      </div>
+      <p class="res-total" id="res-total"></p>
+    </div>
+
+    <div class="panel" id="strategy-panel" style="display:none">
+      <div class="panel-head"><h2>答题策略提示</h2><p>四选一存在排除法：认识 3 个选项即可 100% 答对</p></div>
+      <div class="strategy" id="res-strategy"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>水平参照</h2><p>与常见考试及阅读阶段的对应关系</p></div>
+      <div class="bench" id="res-benchmark"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>词频 — 掌握率曲线</h2><p>横轴为词频，纵轴为该频段的会认百分率</p></div>
+      <div class="chart" id="res-chart"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>词汇清单</h2>
+        <p>点击下方四档标签，为每个词标记记忆状态（可留空）</p>
+      </div>
+
+      <div class="wordlist-sec">
+        <h3 class="wl-title">会的词 <span class="wl-count" id="known-count">0</span></h3>
+        <div class="wordcards" id="known-list"></div>
+      </div>
+
+      <div class="wordlist-sec">
+        <h3 class="wl-title">不会的词 <span class="wl-count" id="unknown-count">0</span></h3>
+        <div class="wordcards" id="unknown-list"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>答题明细</h2><p>鼠标悬停单词可查看释义</p></div>
+      <div class="table-wrap" id="res-table"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>学习建议</h2><p>基于本次结果与能力层级</p></div>
+      <div class="advice" id="res-advice"></div>
+      <div class="res-actions">
+        <button class="btn-primary" id="btn-save" type="button">保存记录</button>
+        <button class="btn-ghost" id="btn-restart" type="button">再测一次</button>
+        <button class="btn-ghost" id="btn-history2" type="button">📋 历史记录</button>
+        <button class="btn-ghost" id="btn-home" type="button">返回首页</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 历史记录页 ===================== -->
+  <section class="screen" id="screen-history">
+    <div class="page-head">
+      <button class="btn-back" id="btn-history-back" type="button">← 返回</button>
+      <h2>历史记录</h2>
+      <button class="btn-mini danger" id="btn-clear-history" type="button">清空全部</button>
+    </div>
+    <div class="history" id="history-list"></div>
+  </section>
+
+  <!-- ===================== 词汇档案页 ===================== -->
+  <section class="screen" id="screen-profile">
+    <div class="page-head">
+      <button class="btn-back" id="btn-profile-back" type="button">← 返回</button>
+      <h2>词汇档案</h2>
+      <button class="btn-mini danger" id="btn-clear-profile" type="button">清空档案</button>
+    </div>
+
+    <div class="panel">
+      <p class="pf-intro">
+        这里累积记录你对每个词熟悉到哪一步，<b>跨测试保留</b>。
+        标记为「记忆清晰」的词默认不再出现在后续测试里；随时可以改标记，或点「重新测试」让它回到出题池。
+      </p>
+
+      <div class="pf-tabs" id="pf-tabs"></div>
+      <div class="pf-toolbar">
+        <input type="search" class="pf-search" id="pf-search" placeholder="搜索单词…" autocomplete="off">
+        <button class="btn-mini" id="pf-bulk-retest" type="button">当前分组全部改为「重新测试」</button>
+      </div>
+      <div class="pf-list" id="pf-list"></div>
+      <p class="pf-empty" id="pf-empty" style="display:none"></p>
+    </div>
+  </section>
+
+</main>
+
+<script src="js/wordbank.js" defer></script>
+<script src="js/vocab-profile.js" defer></script>
+<script src="js/engine.js" defer></script>
+<script src="js/app.js" defer></script>
+<script src="js/profile-ui.js" defer></script>
+</body>
+</html>
