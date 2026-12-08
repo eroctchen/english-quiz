@@ -497,6 +497,13 @@
   .ai-compress.on{display:block}
   .ai-compress button{margin-left:6px;padding:2px 8px;border:1px solid #e0b968;background:#fff;
     border-radius:5px;cursor:pointer;color:#8a6d1f}
+  /* ---- 快速阅读：原文命中词高亮 ---- */
+  mark.qr-hit{background:#ffe58a;color:inherit;border-radius:3px;padding:0 1px;box-shadow:0 0 0 2px #ffe58a}
+  /* ---- 按键绑定按钮 ---- */
+  .key-bind-row{display:flex;gap:6px;flex-wrap:wrap}
+  .keybind{min-width:74px;font-variant-numeric:tabular-nums}
+  .keybind.recording{border-color:var(--brand);background:var(--chip);color:var(--brand);animation:kbPulse 1s infinite}
+  @keyframes kbPulse{0%,100%{opacity:1}50%{opacity:.55}}
   .ai-resize{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;
     background:linear-gradient(135deg,transparent 45%,var(--line) 45%,var(--line) 55%,transparent 55%,transparent 70%,var(--line) 70%,var(--line) 80%,transparent 80%)}
   /* ---- 用户排版：字号 / 行距 ---- */
@@ -743,6 +750,7 @@
       <button data-tab="layout" class="on" role="tab">📐 题目排版</button>
       <button data-tab="quiz" role="tab">📝 题目设置</button>
       <button data-tab="clock" role="tab">⏱ 时钟</button>
+      <button data-tab="keys" role="tab">⌨️ 按键</button>
       <button data-tab="bank" role="tab">📚 题库 / 导入</button>
       <button data-tab="ai" role="tab">🤖 AI 批改</button>
       <button data-tab="about" role="tab">ℹ️ 关于</button>
@@ -777,6 +785,45 @@
           </select></div>
         <div class="note" id="setExamHint">题型自动兼容四/六级、高考、考研：<b>听力 / 完形填空 / 阅读 / 七选五 / 排序 / 标题匹配</b>按选项作答，<b>语法填空 / 短文改错</b>用输入框作答，<b>作文 / 应用文 / 读后续写 / 翻译</b>留白不计入、写了交卷后自己打分。</div>
         <div class="note">选词填空的「选择题形式」会把每个空渲染成单选，适合手机；拖动模式支持手指拖词。</div>
+        <hr class="set-hr">
+        <div class="set-row"><label class="check"><input type="checkbox" id="setAutoNext"> 答完一题自动跳到下一题</label>
+          <div class="note">单选 / 判断这类「点一下就有答案」的题，选完自动滚到下一题；匹配题、多选题需手动翻页，不受影响。</div></div>
+        <div class="set-row"><label class="check"><input type="checkbox" id="setQuickRead"> 快速阅读模式</label>
+          <div class="note">点题干或选项里的单词，会在同篇原文中把它（含 running→run 等变形）整词高亮出来，方便对照定位。</div></div>
+      </section>
+
+      <!-- ③ 按键绑定 -->
+      <section class="set-pane hidden" data-pane="keys">
+        <div class="note" style="margin:0 0 10px">点右侧按钮后按下想绑定的键即可（Esc 取消，Backspace 恢复默认）。输入框里打字不会触发这些快捷键。</div>
+        <div class="set-row"><label>选项 A / B / C / D</label>
+          <div class="key-bind-row">
+            <button class="btn ghost mini keybind" data-act="optA">A</button>
+            <button class="btn ghost mini keybind" data-act="optB">B</button>
+            <button class="btn ghost mini keybind" data-act="optC">C</button>
+            <button class="btn ghost mini keybind" data-act="optD">D</button>
+          </div></div>
+        <div class="set-row"><label>下一题 / 上一题</label>
+          <div class="key-bind-row">
+            <button class="btn ghost mini keybind" data-act="nextQ">下一题</button>
+            <button class="btn ghost mini keybind" data-act="prevQ">上一题</button>
+          </div></div>
+        <div class="set-row"><label>下一篇 / 上一篇</label>
+          <div class="key-bind-row">
+            <button class="btn ghost mini keybind" data-act="nextGroup">下一篇</button>
+            <button class="btn ghost mini keybind" data-act="prevGroup">上一篇</button>
+          </div></div>
+        <div class="set-row"><label>到顶 / 到底</label>
+          <div class="key-bind-row">
+            <button class="btn ghost mini keybind" data-act="top">到顶</button>
+            <button class="btn ghost mini keybind" data-act="bottom">到底</button>
+          </div></div>
+        <div class="set-row"><label>提交本节</label>
+          <div class="key-bind-row">
+            <button class="btn ghost mini keybind" data-act="submitSec">提交本节</button>
+          </div></div>
+        <hr class="set-hr">
+        <div class="set-row"><label>恢复</label>
+          <button class="btn ghost mini" id="setKeysReset">全部恢复默认</button></div>
       </section>
 
       <!-- ③ 时钟 -->
@@ -1213,7 +1260,10 @@ const DEFAULT_SETTINGS={fontSize:15, lineGap:1.9, clozeMode:"drag", clozeMulti:f
                         countdownMin:30, timerPause:true,
                         // AI 批改：只存「怎么连」，不存 Key（Key 在 cet4_ai_key_v1，不随进度导出）
                         aiEnabled:false, aiProvider:"deepseek", aiBase:"", aiModel:"",
-                        aiScope:[], aiBatch:true, aiStream:true};
+                        aiScope:[], aiBatch:true, aiStream:true,
+                        autoNext:true,           // 答完一题自动跳到下一题
+                        quickRead:false,         // 快速阅读：点词标注原文
+                        keys:null};              // 按键绑定（null=用默认）
 let settings=Object.assign({},DEFAULT_SETTINGS);
 const APP_VERSION="v1.6.0";          // 刷题器版本号（界面 / 进度文件 / 导出成绩）
 /* 作者与仓库：只在这里改一处，「关于」页、页脚、控制台署名都跟着变。
@@ -1357,6 +1407,9 @@ function fillSettingsUI(){
   const cm=document.getElementById("setClozeMulti"), po=document.getElementById("setPortrait");
   if(cm) cm.checked=!!settings.clozeMulti;
   if(po) po.checked=!!settings.portrait;
+  const anEl=document.getElementById("setAutoNext"); if(anEl) anEl.checked=settings.autoNext!==false;
+  const qrEl=document.getElementById("setQuickRead"); if(qrEl) qrEl.checked=!!settings.quickRead;
+  paintKeyBindings();               // 按键子页按钮文案
   const fv=document.getElementById("setFontVal"), gv=document.getElementById("setGapVal");
   if(fv) fv.textContent=settings.fontSize+"px";
   if(gv) gv.textContent=String(settings.lineGap);
@@ -1452,6 +1505,10 @@ function setSettingsFromUI(needRender){
     // 全选 或 一个都没勾 → 都表示「不限范围」，存空数组，将来题库新增题型也自动包含
     next.aiScope = (picked.length===0 || picked.length===scopeEls.length) ? [] : picked;
   }
+  const an=document.getElementById("setAutoNext"); if(an) next.autoNext=!!an.checked;
+  const qr=document.getElementById("setQuickRead"); if(qr) next.quickRead=!!qr.checked;
+  // 按键：录制中的临时状态不写盘，只保留已确认的
+  if(settings.keys && typeof settings.keys==="object") next.keys=settings.keys;
   const cdm=document.getElementById("setCountdownMin");
   if(cdm) next.countdownMin=Number(cdm.value);
   const tpEl=document.getElementById("setTimerPause");
@@ -1475,7 +1532,7 @@ function setSettingsFromUI(needRender){
 }
 /* ---- 设置子页：五个子页共用一个面板，避免设置项堆成一长条要滚很久 ---- */
 let setTabCur="layout";
-const SET_TABS=["layout","quiz","clock","bank","ai","about"];
+const SET_TABS=["layout","quiz","clock","keys","bank","ai","about"];
 function setSettingsTab(tab){
   const t = SET_TABS.indexOf(String(tab))>=0 ? String(tab) : "layout";
   setTabCur=t;
@@ -1572,6 +1629,17 @@ function bindSettings(){
   };
   const tp=document.getElementById("setTimerPause");
   if(tp) tp.onchange=()=>setSettingsFromUI(false);
+  /* ---- 题目设置：自动跳题 / 快速阅读 ---- */
+  const anEl=document.getElementById("setAutoNext");
+  if(anEl) anEl.onchange=()=>{ setSettingsFromUI(false); toast(anEl.checked?"答完自动跳下一题":"已关闭自动跳题"); };
+  const qrEl=document.getElementById("setQuickRead");
+  if(qrEl) qrEl.onchange=()=>{
+    setSettingsFromUI(false);
+    if(!qrEl.checked) clearQuickRead();
+    toast(qrEl.checked?"快速阅读已开启：点题干/选项里的单词，原文会标出来":"快速阅读已关闭");
+  };
+  /* ---- 按键子页 ---- */
+  bindKeySettings();
   /* ---- 题库子页：控件就在本页，直接调用同一套逻辑 ---- */
   const pe=document.getElementById("setProgExport");
   if(pe) pe.onclick=exportProgress;
@@ -3707,6 +3775,7 @@ function init(){
   showResumeBanner();
   autoResumeIfInterrupted();   // 刷新后直接回到上次那一篇（主动退出/已交卷的不打扰）
   bindAIFloat();               // AI 助手悬浮窗（拖动 / 缩放 / 上下文计量）
+  bindQuickRead();             // 快速阅读：点词标注原文（点击委托，绑一次）
 }
 
 /* ---- 上次进度提示条 ---- */
@@ -4578,6 +4647,7 @@ function renderOneGroup(g, area, standalone){
 
   g.qs.forEach((q,qi)=>{
     const card=document.createElement("div"); card.className="qcard"; card.style.marginTop="12px";
+    card.dataset.qid=q.id;                       // 供键盘跳题 / 自动跳题定位
     const qh=document.createElement("div"); qh.className="qmini";
     const isMarked = markSet.has(q.id);
     // 作文类（写作 / 应用文 / 读后续写）在卷面上不编号，直接显示题型名
@@ -4699,6 +4769,8 @@ function renderOneGroup(g, area, standalone){
         refreshOptions();             // 只刷本题选中态 + 匹配题的「已选·题N」，不重建播放器
         renderProg(); renderQGrid();  // 右侧进度数字与题号颜色
         touchRecord();
+        // 单选题答完自动跳下一题；多选/匹配题不跳（还要继续点）
+        if(!isMulti && !mMode) advanceAfterAnswer(q);
       };
       recs.push({el:o, key:key, tag:null});
       card.appendChild(o);
@@ -5765,11 +5837,229 @@ function exportResult(){
 /* 窗口尺寸变化：画笔画布跟着题目区重新铺满 */
 window.addEventListener("resize", ()=>{ if(penOn) resizeCanvas(); });
 
+/* 全局快捷键：录制态优先（设置里按任意键绑定），否则走答题快捷键 */
+window.addEventListener("keydown", ev=>{
+  if(keyRecordAct){ captureKeyBinding(ev); return; }
+  handleQuizKey(ev);
+}, true);
+
 /* 关标签页 / 切后台时兜底落盘：防抖中的作答、位置、记录不会丢 */
 window.addEventListener("beforeunload", ()=>{ if(groups.length && !submitted) flushProgress(); });
 document.addEventListener("visibilitychange", ()=>{
   if(document.visibilityState==="hidden" && groups.length && !submitted) flushProgress();
 });
+
+/* ===================== 按键绑定 =====================
+   默认键位尽量贴近常见刷题习惯：
+     A/B/C/D 选选项、J/K 上下题、N/P 上下篇、Home/End 到顶到底、Enter 提交本节
+   设置里可改，存进 settings.keys；输入框 / 弹窗聚焦时一律不触发。 */
+const DEFAULT_KEYS = {
+  optA:"a", optB:"b", optC:"c", optD:"d",
+  nextQ:"j", prevQ:"k", nextGroup:"n", prevGroup:"p",
+  top:"home", bottom:"end", submitSec:"enter"
+};
+const KEY_LABELS = {
+  optA:"选项 A", optB:"选项 B", optC:"选项 C", optD:"选项 D",
+  nextQ:"下一题", prevQ:"上一题", nextGroup:"下一篇", prevGroup:"上一篇",
+  top:"到顶", bottom:"到底", submitSec:"提交本节"
+};
+function keyMap(){
+  const src=(settings && settings.keys) || {};
+  const out={};
+  for(const act in DEFAULT_KEYS) out[act]=String(src[act]||DEFAULT_KEYS[act]).toLowerCase();
+  return out;
+}
+function keyName(ev){
+  if(!ev) return "";
+  let k=String(ev.key||"").toLowerCase();
+  if(k===" "||k==="spacebar") k="space";
+  if(k==="esc") k="escape";
+  return k;
+}
+function isTypingTarget(el){
+  if(!el) return false;
+  const tag=String(el.tagName||"").toUpperCase();
+  if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT") return true;
+  if(el.isContentEditable) return true;
+  return false;
+}
+/* 找当前篇里「第一道没作答的题」，没有就返回 null */
+function firstUnanswered(g){
+  for(const q of (g && g.qs) || []) if(!hasAnswer(q)) return q;
+  return null;
+}
+function scrollToQ(id){
+  const el=document.querySelector('[data-qid="'+id+'"]');
+  if(el && el.scrollIntoView){ try{ el.scrollIntoView({block:"center",behavior:"smooth"}); }catch(e){ el.scrollIntoView(); } }
+}
+/* 答完后跳下一题：同篇内跳到下一道未答的题；都答完就翻到下一篇的第一道未答题 */
+function advanceAfterAnswer(q){
+  if(!(settings && settings.autoNext)) return;
+  const g=groups[gIdx]; if(!g) return;
+  const idx=g.qs.findIndex(x=>x.id===q.id);
+  for(let i=idx+1;i<g.qs.length;i++){
+    const nx=g.qs[i];
+    if(!hasAnswer(nx)){ scrollToQ(nx.id); return; }
+  }
+  if(gIdx+1<groups.length){
+    const ng=groups[gIdx+1];
+    const t=firstUnanswered(ng);
+    gotoGroup(gIdx+1);
+    if(t) setTimeout(()=>scrollToQ(t.id), 60);
+  }
+}
+/* 键盘作答：把选项 key 当成点击 */
+function pickByKey(key){
+  const btns=document.querySelectorAll("#questionArea .opt");
+  for(let i=0;i<btns.length;i++){
+    if(btns[i].dataset && String(btns[i].dataset.key||"").toUpperCase()===key.toUpperCase()){
+      if(btns[i].onclick) btns[i].onclick();
+      return true;
+    }
+  }
+  return false;
+}
+function handleQuizKey(ev){
+  if(!ev || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if(!$("#quizView") || $("#quizView").classList.contains("hidden")) return;
+  if(isTypingTarget(ev.target)) return;
+  if(document.getElementById("settingsMask") && !document.getElementById("settingsMask").classList.contains("hidden")) return;
+  const k=keyName(ev);
+  if(!k) return;
+  const km=keyMap();
+  const actOf=key=>{ for(const a in km) if(km[a]===key) return a; return null; };
+  const act=actOf(k);
+  if(!act) return;
+  const g=groups[gIdx];
+  if(act==="optA"||act==="optB"||act==="optC"||act==="optD"){
+    const letter=act.slice(-1).toUpperCase();
+    if(pickByKey(letter)){ ev.preventDefault(); }
+    return;
+  }
+  if(act==="nextQ"){ ev.preventDefault(); const t=firstUnanswered(g); if(t) scrollToQ(t.id); return; }
+  if(act==="prevQ"){ ev.preventDefault(); if(g){
+      const idx=g.qs.findIndex(q=>hasAnswer(q));
+      if(idx>0) scrollToQ(g.qs[idx-1].id); else if(g.qs[0]) scrollToQ(g.qs[0].id);
+    } return; }
+  if(act==="nextGroup"){ ev.preventDefault(); if(gIdx+1<groups.length) gotoGroup(gIdx+1); return; }
+  if(act==="prevGroup"){ ev.preventDefault(); if(gIdx>0) gotoGroup(gIdx-1); return; }
+  if(act==="top"){ ev.preventDefault(); scrollQuizTop(); return; }
+  if(act==="bottom"){ ev.preventDefault();
+      const el=$("#quizView");
+      if(el && typeof window.scrollTo==="function"){ try{ window.scrollTo({top:el.getBoundingClientRect().bottom+(window.pageYOffset||0),behavior:"smooth"}); }catch(e){ window.scrollTo(0, el.scrollHeight); } }
+      return; }
+  if(act==="submitSec"){ ev.preventDefault(); if(g) submitSection(); return; }
+}
+/* ---- 设置页：按键录制 ---- */
+let keyRecordAct=null;
+function paintKeyBindings(){
+  const km=keyMap();
+  document.querySelectorAll(".keybind").forEach(btn=>{
+    const act=btn.getAttribute("data-act");
+    const k=km[act];
+    btn.textContent=(KEY_LABELS[act]||act)+"："+(k==="enter"?"Enter":k==="home"?"Home":k==="end"?"End":k.toUpperCase());
+    btn.classList.toggle("recording", keyRecordAct===act);
+  });
+}
+function bindKeySettings(){
+  document.querySelectorAll(".keybind").forEach(btn=>{
+    btn.onclick=()=>{
+      keyRecordAct=btn.getAttribute("data-act");
+      paintKeyBindings();
+      toast("按下想绑定的键…（Esc 取消）");
+    };
+  });
+  const reset=document.getElementById("setKeysReset");
+  if(reset) reset.onclick=()=>{
+    settings.keys=Object.assign({},DEFAULT_KEYS);
+    saveSettings(); paintKeyBindings(); toast("按键已恢复默认");
+  };
+}
+function captureKeyBinding(ev){
+  if(!keyRecordAct) return;
+  const k=keyName(ev);
+  if(!k) return;
+  ev.preventDefault();
+  if(k==="escape"){ keyRecordAct=null; paintKeyBindings(); return; }
+  if(!settings.keys) settings.keys={};
+  if(k==="backspace"||k==="delete"){ settings.keys[keyRecordAct]=DEFAULT_KEYS[keyRecordAct]; }
+  else {
+    // 同一个键已绑给别的动作：先解绑，避免一键两用
+    for(const a in DEFAULT_KEYS){
+      const cur=String((settings.keys&&settings.keys[a])||DEFAULT_KEYS[a]).toLowerCase();
+      if(a!==keyRecordAct && cur===k) settings.keys[a]=("__unbound__");
+    }
+    settings.keys[keyRecordAct]=k;
+  }
+  keyRecordAct=null;
+  saveSettings(); paintKeyBindings(); toast("已绑定");
+}
+
+/* ===================== 快速阅读：点词标注原文 =====================
+   点题干/选项里的单词 → 在同篇 passage 里把所有同形/同词根的整词包一层高亮。
+   词形归一边复用 dictLookup 的规则（running→run、studies→study 等）。 */
+let qrActiveKey=null;
+function qrNormalize(w){
+  const hit=dictLookup(w);
+  if(hit && hit.word) return String(hit.word).toLowerCase();
+  return String(w||"").toLowerCase().replace(/[^a-z'\-]/g,"");
+}
+function clearQuickRead(){
+  const area=$("#questionArea"); if(!area) return;
+  area.querySelectorAll("mark.qr-hit").forEach(m=>{
+    const t=document.createTextNode(m.textContent||"");
+    if(m.parentNode) m.parentNode.replaceChild(t,m);
+  });
+  qrActiveKey=null;
+}
+function applyQuickRead(word){
+  clearQuickRead();
+  const g=groups[gIdx]; if(!g || !g.passage) { toast("本篇没有原文可标注"); return; }
+  const target=qrNormalize(word);
+  if(!target) return;
+  const p=document.querySelector("#questionArea .passage");
+  if(!p){ toast("本篇没有原文可标注"); return; }
+  const walker=document.createTreeWalker(p, NodeFilter.SHOW_TEXT, null);
+  const nodes=[]; let n;
+  while((n=walker.nextNode())) nodes.push(n);
+  nodes.forEach(node=>{
+    const txt=node.nodeValue||"";
+    if(!/[A-Za-z]/.test(txt)) return;
+    const re=/[A-Za-z][A-Za-z'\-]*/g;
+    let m, last=0, frag=null;
+    while((m=re.exec(txt))!==null){
+      if(qrNormalize(m[0])!==target) continue;
+      if(!frag) frag=document.createDocumentFragment();
+      if(m.index>last) frag.appendChild(document.createTextNode(txt.slice(last,m.index)));
+      const mk=document.createElement("mark"); mk.className="qr-hit"; mk.textContent=m[0];
+      frag.appendChild(mk); last=m.index+m[0].length;
+    }
+    if(frag){
+      if(last<txt.length) frag.appendChild(document.createTextNode(txt.slice(last)));
+      if(node.parentNode) node.parentNode.replaceChild(frag,node);
+    }
+  });
+  qrActiveKey=target;
+  const first=document.querySelector("#questionArea .passage mark.qr-hit");
+  if(first && first.scrollIntoView){ try{ first.scrollIntoView({block:"center",behavior:"smooth"}); }catch(e){} }
+}
+function bindQuickRead(){
+  const area=$("#questionArea");
+  if(!area || area._qrBound) return;
+  area._qrBound=true;
+  area.addEventListener("click", ev=>{
+    if(!(settings && settings.quickRead)) return;
+    const t=ev.target;
+    // 原文本身、输入框不处理；题干和选项里才取词
+    if(t && t.closest && (t.closest(".passage")||t.closest("textarea")||t.closest("input"))) return;
+    if(!(t && t.closest && (t.closest(".stem")||t.closest(".opt")))) return;
+    const w=wordAtPoint(ev.clientX||0, ev.clientY||0);
+    if(!w) return;
+    applyQuickRead(w);
+    if(ev.preventDefault) ev.preventDefault();   // 别顺手把选项选中
+    if(window.getSelection){ try{ window.getSelection().removeAllRanges(); }catch(e){} }
+  });
+}
 
 /* ===================== AI 助手悬浮窗 =====================
    复用 AI 批改的接口配置（aiBase / aiModel / aiGetKey / aiChatStream），
