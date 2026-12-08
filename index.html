@@ -461,6 +461,44 @@
     color:var(--brand);font-size:18px;font-weight:700;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.12);padding:0}
   .jump-rail button:hover{background:var(--chip);border-color:var(--brand);transform:scale(1.06)}
   .jump-rail button:active{transform:scale(.96)}
+  /* ---- AI 助手悬浮窗 ---- */
+  #aiFab{position:fixed;right:16px;bottom:calc(18px + var(--safe-b,0px));z-index:190;width:46px;height:46px;
+    border-radius:50%;border:1px solid var(--brand);background:var(--brand);color:#fff;font-size:20px;
+    cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.22)}
+  #aiFab:hover{transform:scale(1.06)}
+  .ai-float{position:fixed;z-index:191;background:#fff;border:1px solid var(--line);border-radius:12px;
+    box-shadow:0 10px 34px rgba(0,0,0,.22);display:flex;flex-direction:column;overflow:hidden;
+    font-size:13px;min-width:280px;min-height:220px}
+  .ai-float.hidden{display:none}
+  .ai-float-head{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--chip);
+    border-bottom:1px solid var(--line);cursor:move;user-select:none;touch-action:none}
+  .ai-float-head b{flex:1;font-size:13px}
+  .ai-float-head button{border:none;background:none;cursor:pointer;font-size:16px;color:var(--sub);padding:2px 6px}
+  .ai-float-head button:hover{color:var(--brand)}
+  .ai-float-body{flex:1;overflow:auto;padding:10px;min-height:0}
+  .ai-msg{margin:0 0 10px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+  .ai-msg.user{background:#f1f5f9;border-radius:8px;padding:7px 9px}
+  .ai-msg.bot{border-left:3px solid var(--brand);padding:2px 0 2px 9px}
+  .ai-msg .err{color:var(--err)}
+  .ai-float-foot{border-top:1px solid var(--line);padding:8px 10px}
+  .ai-ctx-row{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:11.5px;color:var(--sub)}
+  .ai-ctx-row label{display:flex;align-items:center;gap:4px;cursor:pointer}
+  .ai-meter{height:6px;border-radius:4px;background:#e5e9ef;overflow:hidden;flex:1;min-width:60px}
+  .ai-meter i{display:block;height:100%;background:var(--brand);width:0;transition:width .25s}
+  .ai-meter.warn i{background:#e8912d}
+  .ai-meter.danger i{background:var(--err)}
+  .ai-ctx-txt{white-space:nowrap;font-variant-numeric:tabular-nums}
+  .ai-input{width:100%;min-height:52px;resize:vertical;border:1px solid var(--line);border-radius:8px;
+    padding:7px 9px;font:inherit;line-height:1.5;box-sizing:border-box}
+  .ai-send-row{display:flex;gap:6px;margin-top:6px}
+  .ai-send-row button{flex:1}
+  .ai-compress{display:none;margin-top:6px;padding:6px 8px;border:1px solid #f0d9a8;background:#fff8e6;
+    border-radius:7px;color:#8a6d1f;font-size:11.5px;line-height:1.5}
+  .ai-compress.on{display:block}
+  .ai-compress button{margin-left:6px;padding:2px 8px;border:1px solid #e0b968;background:#fff;
+    border-radius:5px;cursor:pointer;color:#8a6d1f}
+  .ai-resize{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;
+    background:linear-gradient(135deg,transparent 45%,var(--line) 45%,var(--line) 55%,transparent 55%,transparent 70%,var(--line) 70%,var(--line) 80%,transparent 80%)}
   /* ---- 用户排版：字号 / 行距 ---- */
   .passage,.stem,.opt,.cloze-passage,.qcard{font-size:var(--q-font,15px);line-height:var(--q-line,1.9)}
   .stem{font-size:calc(var(--q-font,15px) + 2px)}
@@ -964,6 +1002,36 @@
   <button id="jumpTop" title="回到页面顶部" aria-label="回到页面顶部">↑</button>
   <button id="jumpBottom" title="跳到页面底部" aria-label="跳到页面底部">↓</button>
 </div>
+
+<!-- AI 助手悬浮窗：点击右下角按钮展开；标题栏可拖动，右下角可缩放 -->
+<button id="aiFab" title="AI 助手" aria-label="打开 AI 助手">✦</button>
+<section id="aiFloat" class="ai-float hidden" aria-label="AI 助手">
+  <div class="ai-float-head" id="aiFloatHead">
+    <b>🤖 AI 助手</b>
+    <button id="aiFloatClear" title="清空对话">🗑</button>
+    <button id="aiFloatClose" title="收起">×</button>
+  </div>
+  <div class="ai-float-body" id="aiChatLog">
+    <div class="ai-msg bot" id="aiChatHint">问一道题，或勾选「附上原题」让我看着题讲。</div>
+  </div>
+  <div class="ai-float-foot">
+    <div class="ai-ctx-row">
+      <label title="附上当前题的题干、选项和同篇原文"><input type="checkbox" id="aiAttachQ" checked> 附上原题</label>
+      <span class="ai-meter" id="aiMeter"><i id="aiMeterBar"></i></span>
+      <span class="ai-ctx-txt" id="aiCtxTxt">0%</span>
+    </div>
+    <div class="ai-compress" id="aiCompress">
+      <span id="aiCompressMsg">上下文快满了，建议压缩后再问。</span>
+      <button id="aiCompressBtn">压缩上下文</button>
+    </div>
+    <textarea class="ai-input" id="aiInput" placeholder="输入问题…（Ctrl+Enter 发送）"></textarea>
+    <div class="ai-send-row">
+      <button class="btn ghost mini" id="aiStop" style="display:none">停止</button>
+      <button class="btn mini" id="aiSend">发送</button>
+    </div>
+  </div>
+  <div class="ai-resize" id="aiResize" title="拖动缩放"></div>
+</section>
 
 <div class="toast" id="toast"></div>
 
@@ -1620,9 +1688,52 @@ function aiBase(){
 function aiModel(){
   return String((settings && settings.aiModel) || "").trim() || String(aiPreset(settings && settings.aiProvider).model || "");
 }
-function aiGetKey(){ try{ return String(localStorage.getItem(LS_AI_KEY)||""); }catch(e){ return ""; } }
+/* ---- API Key 本机混淆存储 ----
+   纯前端没有绝对安全的密钥保管方式；这里用「浏览器指纹 + 固定盐」派生 XOR 掩码，
+   让 localStorage 里不再出现明文 key，避免直接查看 / 复制 / 备份泄露。
+   注意：这是混淆而非加密学意义的保密，同一台浏览器可解出原文。 */
+const AI_KEY_SALT = "cet4-ai-key-v2|";
+function aiMachineSalt(){
+  try{
+    const nav=navigator||{};
+    return [nav.userAgent||"", nav.language||"", (typeof screen!=="undefined"&&screen.width)||0,
+            (typeof screen!=="undefined"&&screen.height)||0, new Date().getTimezoneOffset()].join("|");
+  }catch(e){ return "fallback-salt"; }
+}
+function aiXorMask(plain){
+  let h=2166136261>>>0;
+  const src=AI_KEY_SALT+aiMachineSalt();
+  for(let i=0;i<src.length;i++){ h^=src.charCodeAt(i); h=Math.imul(h,16777619)>>>0; }
+  let out="";
+  for(let i=0;i<plain.length;i++){
+    h=(Math.imul(h,1664525)+1013904223)>>>0;
+    out+=String.fromCharCode(plain.charCodeAt(i)^((h>>>16)&0xff));
+  }
+  return out;
+}
+function aiEncodeKey(plain){ try{ return btoa(unescape(encodeURIComponent(aiXorMask(plain)))); }catch(e){ return ""; } }
+function aiDecodeKey(blob){
+  try{ return aiXorMask(decodeURIComponent(escape(atob(blob)))); }catch(e){ return ""; }
+}
+function aiGetKey(){
+  try{
+    const raw=String(localStorage.getItem(LS_AI_KEY)||"");
+    if(!raw) return "";
+    // 兼容旧版明文：读到后自动升级为混淆存储，避免明文一直留在磁盘上
+    if(raw.indexOf("sk-")===0 || !/^[A-Za-z0-9+/=]+$/.test(raw)){
+      try{ localStorage.setItem(LS_AI_KEY, aiEncodeKey(raw)); }catch(_){}
+      return raw;
+    }
+    const dec=aiDecodeKey(raw);
+    if(dec){ localStorage.setItem(LS_AI_KEY, aiEncodeKey(dec)); return dec; }
+    return raw;
+  }catch(e){ return ""; }
+}
 function aiSetKey(v){
-  try{ if(v) localStorage.setItem(LS_AI_KEY, String(v).trim()); else localStorage.removeItem(LS_AI_KEY); }catch(e){}
+  try{
+    if(v) localStorage.setItem(LS_AI_KEY, aiEncodeKey(String(v).trim()));
+    else localStorage.removeItem(LS_AI_KEY);
+  }catch(e){}
 }
 function aiKeyMasked(){
   const k=aiGetKey(); if(!k) return "";
@@ -1898,6 +2009,9 @@ async function aiChatStream(payload, onDelta, opts){
   if(!f) throw { kind:"network", message:"当前环境不支持 fetch" };
   aiCheckOnline();
   let ctrl=null, timer=null;
+  /* 悬浮窗的「停止」按钮可传外部 signal；现有批改调用不传，行为不变 */
+  const extSig = o.signal || null;
+  const onExtAbort = ()=>{ try{ ctrl && ctrl.abort(); }catch(_){} };
   const arm=()=>{
     if(!ctrl) return;
     if(timer) clearTimeout(timer);
@@ -1905,6 +2019,7 @@ async function aiChatStream(payload, onDelta, opts){
   };
   try{
     if(typeof AbortController==="function") ctrl=new AbortController();
+    if(extSig){ if(extSig.aborted) onExtAbort(); else extSig.addEventListener("abort", onExtAbort); }
     arm();
     const res = await f(url, {
       method:"POST",
@@ -1968,6 +2083,7 @@ async function aiChatStream(payload, onDelta, opts){
     throw { kind:"network", message:(e&&e.message)||"网络错误", cause:e };
   }finally{
     if(timer){ clearTimeout(timer); timer=null; }
+    if(extSig && onExtAbort){ try{ extSig.removeEventListener("abort", onExtAbort); }catch(_){} }
   }
 }
 /* ---- 解析模型输出：容忍 ```json 包裹、前后废话、score 写成字符串或 "12/15" ---- */
@@ -3590,6 +3706,7 @@ function init(){
   renderRight();
   showResumeBanner();
   autoResumeIfInterrupted();   // 刷新后直接回到上次那一篇（主动退出/已交卷的不打扰）
+  bindAIFloat();               // AI 助手悬浮窗（拖动 / 缩放 / 上下文计量）
 }
 
 /* ---- 上次进度提示条 ---- */
@@ -5653,6 +5770,192 @@ window.addEventListener("beforeunload", ()=>{ if(groups.length && !submitted) fl
 document.addEventListener("visibilitychange", ()=>{
   if(document.visibilityState==="hidden" && groups.length && !submitted) flushProgress();
 });
+
+/* ===================== AI 助手悬浮窗 =====================
+   复用 AI 批改的接口配置（aiBase / aiModel / aiGetKey / aiChatStream），
+   但对话上下文独立保存，不写进进度备份。 */
+const LS_AI_FLOAT   = "cet4_ai_float_v1";   // { open, x, y, w, h, attach, ctx: [{role,content}] }
+const AI_CTX_LIMIT  = 960000;               // 上下文预算（字符≈token 的粗口径），与截图同量级
+const AI_CTX_WARN   = 0.75;                 // 超过 75% 提示压缩
+const AI_CTX_HARD   = 0.92;                 // 超过 92% 拒绝继续发送
+let aiFloatState = { open:false, x:0, y:0, w:360, h:460, attach:true, ctx:[] };
+let aiFloatBusy = false, aiAbort = null;
+
+function aiLoadFloat(){
+  try{
+    const o=JSON.parse(localStorage.getItem(LS_AI_FLOAT)||"{}");
+    if(o && typeof o==="object") aiFloatState=Object.assign(aiFloatState,o);
+  }catch(e){}
+  if(!Array.isArray(aiFloatState.ctx)) aiFloatState.ctx=[];
+  return aiFloatState;
+}
+function aiSaveFloat(){
+  try{ localStorage.setItem(LS_AI_FLOAT, JSON.stringify(aiFloatState)); }catch(e){}
+}
+function aiFloatEl(id){ return document.getElementById(id); }
+function aiCtxTokens(){
+  let n=0;
+  for(const m of aiFloatState.ctx) n+=estimateTokens(m.content||"");
+  return n;
+}
+function aiUpdateMeter(){
+  const used=aiCtxTokens(), pct=Math.min(100, used/AI_CTX_LIMIT*100);
+  const bar=aiFloatEl("aiMeterBar"), meter=aiFloatEl("aiMeter"), txt=aiFloatEl("aiCtxTxt");
+  if(bar) bar.style.width=pct.toFixed(1)+"%";
+  if(meter){ meter.classList.toggle("warn", pct>=AI_CTX_WARN*100 && pct<AI_CTX_HARD*100);
+             meter.classList.toggle("danger", pct>=AI_CTX_HARD*100); }
+  if(txt) txt.textContent=pct.toFixed(1)+"% · "+formatBytes(used)+" / "+formatBytes(AI_CTX_LIMIT)+" 上下文已使用";
+  const box=aiFloatEl("aiCompress");
+  if(box) box.classList.toggle("on", used/AI_CTX_LIMIT>=AI_CTX_WARN);
+}
+/* 与截图口径一致：K/M 按 1000 进制，计量单位实际是估算 token 数 */
+function formatBytes(n){
+  n=Number(n)||0;
+  return n>=1000000 ? (n/1000000).toFixed(1)+"M" : (n/1000).toFixed(1)+"K";
+}
+function aiAddMsg(role, text, isErr){
+  const log=aiFloatEl("aiChatLog"); if(!log) return;
+  const hint=aiFloatEl("aiChatHint"); if(hint) hint.classList.add("hidden");
+  const d=document.createElement("div");
+  d.className="ai-msg "+(role==="user"?"user":"bot");
+  if(isErr){ const s=document.createElement("span"); s.className="err"; s.textContent=text; d.appendChild(s); }
+  else d.textContent=text;
+  log.appendChild(d); log.scrollTop=log.scrollHeight;
+}
+function aiFloatOpen(on){
+  aiFloatState.open=!!on;
+  const p=aiFloatEl("aiFloat"), fab=aiFloatEl("aiFab");
+  if(p) p.classList.toggle("hidden", !aiFloatState.open);
+  if(fab) fab.style.display=aiFloatState.open?"none":"";
+  if(on) aiApplyFloatLayout();
+  aiSaveFloat();
+}
+function aiApplyFloatLayout(){
+  const p=aiFloatEl("aiFloat"); if(!p) return;
+  const vw=window.innerWidth||1200, vh=window.innerHeight||800;
+  aiFloatState.w=Math.max(280,Math.min(vw-20,aiFloatState.w||360));
+  aiFloatState.h=Math.max(220,Math.min(vh-40,aiFloatState.h||460));
+  aiFloatState.x=Math.max(4,Math.min(vw-aiFloatState.w-4,aiFloatState.x||vw-aiFloatState.w-16));
+  aiFloatState.y=Math.max(4,Math.min(vh-aiFloatState.h-4,aiFloatState.y||vh-aiFloatState.h-70));
+  p.style.width=aiFloatState.w+"px"; p.style.height=aiFloatState.h+"px";
+  p.style.left=aiFloatState.x+"px"; p.style.top=aiFloatState.y+"px";
+}
+/* 当前题 + 同篇原文，按预算截断 */
+function aiCurrentContext(){
+  const g=groups[gIdx];
+  if(!g) return "（当前未在开始答题状态，只回答一般问题。）";
+  const q=(g.qs||[]).find(x=>answers[x.id]===undefined) || (g.qs||[])[0];
+  if(!q) return "（本篇没有题目。）";
+  const pick=(s,n)=>String(s||"").replace(/⟦\/?i⟧/g,"").slice(0,n);
+  let out="【当前题目】\n"+pick(q.stem,600)+"\n";
+  (q.options||[]).forEach((o,i)=>{
+    let t=pick(typeof o==="string"?o:(o&&o.text),200);
+    t=t.replace(/^[A-Za-z]\.\s*/,"");            // 选项自带 A. 前缀，别重复加
+    out+=String.fromCharCode(65+i)+". "+t+"\n";
+  });
+  out+="\n【同篇原文】\n"+pick(g.passage,3600);
+  const a=answers[q.id];
+  if(a!==undefined && a!==null && a!=="") out+="\n\n【我的作答】"+pick(Array.isArray(a)?a.join(","):a,200);
+  return out;
+}
+function aiCompressContext(){
+  if(!aiFloatState.ctx.length){ toast("还没有可压缩的对话"); return; }
+  const last=aiFloatState.ctx[aiFloatState.ctx.length-1];
+  const summary="（历史对话已压缩）用户此前就本篇题目连续提问，要点已归纳：\n"+
+    String(last.content||"").slice(0,1200);
+  aiFloatState.ctx=[{role:"user",content:summary}];
+  aiUpdateMeter(); aiSaveFloat();
+  aiAddMsg("bot","已压缩上下文，现在只保留最后一轮要点。");
+  toast("上下文已压缩");
+}
+async function aiFloatSend(){
+  if(aiFloatBusy) return;
+  const inp=aiFloatEl("aiInput"), q=String(inp&&inp.value||"").trim();
+  if(!q){ toast("请先输入问题"); return; }
+  const ready=aiReady();
+  if(!ready.ok){ aiAddMsg("bot", ready.reason, true); return; }
+  const used=aiCtxTokens();
+  if(used/AI_CTX_LIMIT>=AI_CTX_HARD){ aiAddMsg("bot","上下文已接近上限，请先点「压缩上下文」再继续提问。",true); return; }
+  const withQ=!!(aiFloatEl("aiAttachQ")&&aiFloatEl("aiAttachQ").checked);
+  let userText=q;
+  if(withQ) userText="题目与原文如下：\n"+aiCurrentContext()+"\n\n我的问题：\n"+q;
+  aiFloatState.ctx.push({role:"user",content:userText});
+  aiFloatState.ctx.push({role:"assistant",content:""});
+  aiAddMsg("user", q+(withQ?"　📎已附原题":""));
+  if(inp) inp.value="";
+  const bot=aiFloatEl("aiChatLog") && aiFloatEl("aiChatLog").lastElementChild;
+  aiUpdateMeter(); aiSaveFloat();
+
+  aiFloatBusy=true;
+  const sendBtn=aiFloatEl("aiSend"), stopBtn=aiFloatEl("aiStop");
+  if(sendBtn) sendBtn.disabled=true;
+  if(stopBtn) stopBtn.style.display="";
+  let full="";
+  try{
+    const payload={ model:aiModel(), stream:true, temperature:0.3,
+      messages:[{role:"system",content:"你是英语阅读题辅导老师。用中文简明讲解，引用原文证据；不确定就说明。"},
+                ...aiFloatState.ctx.slice(0,-1).filter(m=>m.content)] };
+    if(typeof AbortController==="function"){ aiAbort=new AbortController(); }
+    const r=await aiChatStream(payload, piece=>{
+      full+=piece;
+      if(bot) bot.textContent=full;
+    }, { signal: aiAbort && aiAbort.signal });
+    if(r && r.text) full=r.text;
+    if(!full) full="（模型没有返回内容）";
+    if(bot) bot.textContent=full;
+    aiFloatState.ctx[aiFloatState.ctx.length-1].content=full;
+  }catch(e){
+    const msg=(e && (e.title||e.message)) ? (e.title||e.message) : "请求失败";
+    if(bot){ bot.textContent=""; const s=document.createElement("span"); s.className="err"; s.textContent=String(msg); bot.appendChild(s); }
+    aiFloatState.ctx[aiFloatState.ctx.length-1].content="";
+  }finally{
+    aiFloatBusy=false; aiAbort=null;
+    if(sendBtn) sendBtn.disabled=false;
+    if(stopBtn) stopBtn.style.display="none";
+    aiUpdateMeter(); aiSaveFloat();
+  }
+}
+function bindAIFloat(){
+  const fab=aiFloatEl("aiFab"); if(fab) fab.onclick=()=>aiFloatOpen(true);
+  const close=aiFloatEl("aiFloatClose"); if(close) close.onclick=()=>aiFloatOpen(false);
+  const clear=aiFloatEl("aiFloatClear"); if(clear) clear.onclick=()=>{
+    aiFloatState.ctx=[]; aiSaveFloat(); aiUpdateMeter();
+    const log=aiFloatEl("aiChatLog"); if(log) log.innerHTML='<div class="ai-msg bot" id="aiChatHint">已清空，可以重新提问。</div>';
+  };
+  const send=aiFloatEl("aiSend"); if(send) send.onclick=aiFloatSend;
+  const stop=aiFloatEl("aiStop"); if(stop) stop.onclick=()=>{ try{ aiAbort&&aiAbort.abort(); }catch(e){} };
+  const compress=aiFloatEl("aiCompressBtn"); if(compress) compress.onclick=aiCompressContext;
+  const inp=aiFloatEl("aiInput");
+  if(inp) inp.onkeydown=ev=>{ if(ev && ev.key==="Enter" && (ev.ctrlKey||ev.metaKey)){ ev.preventDefault(); aiFloatSend(); } };
+  const att=aiFloatEl("aiAttachQ");
+  if(att){ att.checked=!!aiFloatState.attach; att.onchange=()=>{ aiFloatState.attach=att.checked; aiSaveFloat(); }; }
+
+  /* 拖动标题栏 */
+  const head=aiFloatEl("aiFloatHead");
+  if(head) head.addEventListener("pointerdown", ev=>{
+    if(ev.target && ev.target.tagName==="BUTTON") return;
+    const p=aiFloatEl("aiFloat"); if(!p) return;
+    const sx=ev.clientX, sy=ev.clientY, ox=aiFloatState.x, oy=aiFloatState.y;
+    try{ head.setPointerCapture(ev.pointerId); }catch(_){}
+    const move=e=>{ aiFloatState.x=ox+(e.clientX-sx); aiFloatState.y=oy+(e.clientY-sy); aiApplyFloatLayout(); };
+    const up=()=>{ head.removeEventListener("pointermove",move); head.removeEventListener("pointerup",up); aiSaveFloat(); };
+    head.addEventListener("pointermove",move); head.addEventListener("pointerup",up);
+  });
+  /* 右下角缩放 */
+  const rz=aiFloatEl("aiResize");
+  if(rz) rz.addEventListener("pointerdown", ev=>{
+    const sx=ev.clientX, sy=ev.clientY, ow=aiFloatState.w, oh=aiFloatState.h;
+    try{ rz.setPointerCapture(ev.pointerId); }catch(_){}
+    const move=e=>{ aiFloatState.w=ow+(e.clientX-sx); aiFloatState.h=oh+(e.clientY-sy); aiApplyFloatLayout(); };
+    const up=()=>{ rz.removeEventListener("pointermove",move); rz.removeEventListener("pointerup",up); aiSaveFloat(); };
+    rz.addEventListener("pointermove",move); rz.addEventListener("pointerup",up);
+  });
+
+  aiLoadFloat();
+  aiApplyFloatLayout();
+  aiFloatOpen(aiFloatState.open);
+  aiUpdateMeter();
+}
 
 init();
 </script>
