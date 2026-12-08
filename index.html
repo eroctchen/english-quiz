@@ -884,6 +884,8 @@
       <!-- ⑤ AI 批改 -->
       <section class="set-pane hidden" data-pane="ai">
         <div class="set-row"><label class="check"><input type="checkbox" id="setAiOn"> 🤖 启用 AI 批改（作文 / 翻译等主观题）</label></div>
+        <div class="set-row"><label class="check"><input type="checkbox" id="setAiFab"> 显示右下角「AI 助手」悬浮按钮</label>
+          <div class="note">关掉后不再显示；按钮本身可以拖动到任意位置，位置会记住。</div></div>
         <div id="aiCfg">
           <div class="set-row"><label for="setAiProvider">接口类型（OpenAI 兼容协议）</label>
             <select id="setAiProvider"></select></div>
@@ -1056,7 +1058,7 @@
 </div>
 
 <!-- AI 助手悬浮窗：点击右下角按钮展开；标题栏可拖动，右下角可缩放 -->
-<button id="aiFab" title="AI 助手（提问 / 讲解这道题）" aria-label="打开 AI 助手"><span class="fab-ico">✦</span>AI 助手</button>
+<button id="aiFab" title="AI 助手（提问 / 讲解这道题）" aria-label="打开 AI 助手"><span class="fab-ico">？</span>AI 助手</button>
 <section id="aiFloat" class="ai-float hidden" aria-label="AI 助手">
   <div class="ai-float-head" id="aiFloatHead">
     <b>🤖 AI 助手</b>
@@ -1268,7 +1270,9 @@ const DEFAULT_SETTINGS={fontSize:15, lineGap:1.9, clozeMode:"drag", clozeMulti:f
                         aiScope:[], aiBatch:true, aiStream:true,
                         autoNext:true,           // 答完一题自动跳到下一题
                         quickRead:false,         // 快速阅读：点词标注原文
-                        keys:null};              // 按键绑定（null=用默认）
+                        keys:null,               // 按键绑定（null=用默认）
+                        showAiFab:true,          // 显示右下角 AI 助手悬浮按钮
+                        aiFabPos:null};          // 悬浮按钮位置 {x,y}（null=默认右下角）
 let settings=Object.assign({},DEFAULT_SETTINGS);
 const APP_VERSION="v1.6.0";          // 刷题器版本号（界面 / 进度文件 / 导出成绩）
 /* 作者与仓库：只在这里改一处，「关于」页、页脚、控制台署名都跟着变。
@@ -1413,6 +1417,7 @@ function fillSettingsUI(){
   if(cm) cm.checked=!!settings.clozeMulti;
   if(po) po.checked=!!settings.portrait;
   const anEl=document.getElementById("setAutoNext"); if(anEl) anEl.checked=settings.autoNext!==false;
+  const fabEl=document.getElementById("setAiFab"); if(fabEl) fabEl.checked=settings.showAiFab!==false;
   const qrEl=document.getElementById("setQuickRead"); if(qrEl) qrEl.checked=!!settings.quickRead;
   paintKeyBindings();               // 按键子页按钮文案
   const fv=document.getElementById("setFontVal"), gv=document.getElementById("setGapVal");
@@ -1511,6 +1516,7 @@ function setSettingsFromUI(needRender){
     next.aiScope = (picked.length===0 || picked.length===scopeEls.length) ? [] : picked;
   }
   const an=document.getElementById("setAutoNext"); if(an) next.autoNext=!!an.checked;
+  const fabSw=document.getElementById("setAiFab"); if(fabSw) next.showAiFab=!!fabSw.checked;
   const qr=document.getElementById("setQuickRead"); if(qr) next.quickRead=!!qr.checked;
   // 按键：录制中的临时状态不写盘，只保留已确认的
   if(settings.keys && typeof settings.keys==="object") next.keys=settings.keys;
@@ -1637,6 +1643,13 @@ function bindSettings(){
   /* ---- 题目设置：自动跳题 / 快速阅读 ---- */
   const anEl=document.getElementById("setAutoNext");
   if(anEl) anEl.onchange=()=>{ setSettingsFromUI(false); toast(anEl.checked?"答完自动跳下一题":"已关闭自动跳题"); };
+  const fabSw=document.getElementById("setAiFab");
+  if(fabSw) fabSw.onchange=()=>{
+    setSettingsFromUI(false);
+    applyAiFabVisible();
+    if(fabSw.checked){ applyAiFabPos(); toast("已显示 AI 助手按钮"); }
+    else toast("已隐藏 AI 助手按钮（设置里可再打开）");
+  };
   const qrEl=document.getElementById("setQuickRead");
   if(qrEl) qrEl.onchange=()=>{
     setSettingsFromUI(false);
@@ -6121,11 +6134,32 @@ function aiAddMsg(role, text, isErr){
 }
 function aiFloatOpen(on){
   aiFloatState.open=!!on;
-  const p=aiFloatEl("aiFloat"), fab=aiFloatEl("aiFab");
+  const p=aiFloatEl("aiFloat");
   if(p) p.classList.toggle("hidden", !aiFloatState.open);
-  if(fab) fab.style.display=aiFloatState.open?"none":"";
+  applyAiFabVisible();          // 按钮显隐统一由设置 + 面板状态决定
   if(on) aiApplyFloatLayout();
   aiSaveFloat();
+}
+/* 悬浮按钮显隐：设置里关掉就永不显示；面板打开时临时隐藏 */
+function applyAiFabVisible(){
+  const fab=aiFloatEl("aiFab"); if(!fab) return;
+  const show=(settings.showAiFab!==false) && !aiFloatState.open;
+  fab.style.display = show ? "" : "none";
+}
+/* 悬浮按钮位置：拖过就按存下的坐标，没拖过则用 CSS 默认（右下角） */
+function applyAiFabPos(){
+  const fab=aiFloatEl("aiFab"); if(!fab) return;
+  const p=settings && settings.aiFabPos;
+  if(!p || typeof p.x!=="number" || typeof p.y!=="number"){
+    fab.style.left=""; fab.style.top=""; fab.style.right=""; fab.style.bottom="";
+    return;
+  }
+  const vw=window.innerWidth||1200, vh=window.innerHeight||800;
+  const w=fab.offsetWidth||100, h=fab.offsetHeight||44;
+  const x=Math.max(6,Math.min(vw-w-6, p.x));
+  const y=Math.max(6,Math.min(vh-h-6, p.y));
+  fab.style.left=x+"px"; fab.style.top=y+"px";
+  fab.style.right="auto"; fab.style.bottom="auto";
 }
 function aiApplyFloatLayout(){
   const p=aiFloatEl("aiFloat"); if(!p) return;
@@ -6213,7 +6247,49 @@ async function aiFloatSend(){
   }
 }
 function bindAIFloat(){
-  const fab=aiFloatEl("aiFab"); if(fab) fab.onclick=()=>aiFloatOpen(true);
+  const fab=aiFloatEl("aiFab");
+  if(fab && !fab._dragBound){
+    fab._dragBound=true;
+    let dragging=false, moved=false, sx=0, sy=0, ox=0, oy=0;
+    fab.style.cursor="grab";
+    fab.addEventListener("pointerdown", ev=>{
+      if(ev.button!==undefined && ev.button!==0) return;
+      const r=fab.getBoundingClientRect();
+      dragging=true; moved=false; sx=ev.clientX; sy=ev.clientY; ox=r.left; oy=r.top;
+      try{ fab.setPointerCapture(ev.pointerId); }catch(_){}
+      fab.style.cursor="grabbing";
+    });
+    fab.addEventListener("pointermove", ev=>{
+      if(!dragging) return;
+      const dx=ev.clientX-sx, dy=ev.clientY-sy;
+      if(!moved){
+        if(Math.abs(dx)+Math.abs(dy) <= 6) return;      // 轻微抖动不算拖
+        moved=true;
+      }
+      const vw=window.innerWidth||1200, vh=window.innerHeight||800;
+      const w=fab.offsetWidth||100, h=fab.offsetHeight||44;
+      const nx=Math.max(4,Math.min(vw-w-4, ox+dx));
+      const ny=Math.max(4,Math.min(vh-h-4, oy+dy));
+      fab.style.left=nx+"px"; fab.style.top=ny+"px";
+      fab.style.right="auto"; fab.style.bottom="auto";
+      if(ev.preventDefault) ev.preventDefault();
+    });
+    const end=()=>{
+      if(!dragging) return;
+      dragging=false; fab.style.cursor="grab";
+      if(moved){
+        const r=fab.getBoundingClientRect();
+        settings.aiFabPos={x:Math.round(r.left), y:Math.round(r.top)};
+        saveSettings();
+      } else {
+        aiFloatOpen(true);                              // 没拖动 = 点击
+      }
+    };
+    fab.addEventListener("pointerup", end);
+    fab.addEventListener("pointercancel", end);
+    // 拖拽时别把页面文字选中
+    fab.addEventListener("dragstart", ev=>{ if(ev.preventDefault) ev.preventDefault(); });
+  }
   const close=aiFloatEl("aiFloatClose"); if(close) close.onclick=()=>aiFloatOpen(false);
   const clear=aiFloatEl("aiFloatClear"); if(clear) clear.onclick=()=>{
     aiFloatState.ctx=[]; aiSaveFloat(); aiUpdateMeter();
@@ -6250,9 +6326,13 @@ function bindAIFloat(){
 
   aiLoadFloat();
   aiApplyFloatLayout();
+  applyAiFabPos();
   aiFloatOpen(aiFloatState.open);
   aiUpdateMeter();
 }
+
+/* 窗口尺寸变化：悬浮按钮按存下的坐标重新夹回可视区 */
+window.addEventListener("resize", ()=>{ try{ applyAiFabPos(); }catch(e){} });
 
 init();
 </script>
