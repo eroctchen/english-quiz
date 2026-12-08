@@ -484,6 +484,9 @@
   .ai-msg.bot{border-left:3px solid var(--brand);padding:2px 0 2px 9px}
   .ai-msg .err{color:var(--err)}
   .ai-float-foot{border-top:1px solid var(--line);padding:8px 10px}
+  .ai-attach-row{display:flex;align-items:center;gap:12px;margin-bottom:7px;font-size:11.5px;color:var(--sub)}
+  .ai-attach-row label{display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
+  .ai-attach-note{margin-left:auto;font-size:10.5px;opacity:.75;white-space:nowrap}
   .ai-ctx-row{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:11.5px;color:var(--sub)}
   .ai-ctx-row label{display:flex;align-items:center;gap:4px;cursor:pointer}
   .ai-meter{height:6px;border-radius:4px;background:#e5e9ef;overflow:hidden;flex:1;min-width:60px}
@@ -1066,11 +1069,15 @@
     <button id="aiFloatClose" title="收起">×</button>
   </div>
   <div class="ai-float-body" id="aiChatLog">
-    <div class="ai-msg bot" id="aiChatHint">问一道题，或勾选「附上原题」让我看着题讲。</div>
+    <div class="ai-msg bot" id="aiChatHint">问一道题，或勾选「附题目 / 附原文」让我看着题讲。</div>
   </div>
   <div class="ai-float-foot">
+    <div class="ai-attach-row">
+      <label title="附上当前题的题干、选项和我的作答"><input type="checkbox" id="aiAttachQ" checked> 附题目</label>
+      <label title="附上当前篇的阅读原文"><input type="checkbox" id="aiAttachPassage" checked> 附原文</label>
+      <span class="ai-attach-note">勾选的内容才会随问题发送</span>
+    </div>
     <div class="ai-ctx-row">
-      <label title="附上当前题的题干、选项和同篇原文"><input type="checkbox" id="aiAttachQ" checked> 附上原题</label>
       <span class="ai-meter" id="aiMeter"><i id="aiMeterBar"></i></span>
       <span class="ai-ctx-txt" id="aiCtxTxt">0%</span>
     </div>
@@ -6088,7 +6095,7 @@ const LS_AI_FLOAT   = "cet4_ai_float_v1";   // { open, x, y, w, h, attach, ctx: 
 const AI_CTX_LIMIT  = 960000;               // 上下文预算（字符≈token 的粗口径），与截图同量级
 const AI_CTX_WARN   = 0.75;                 // 超过 75% 提示压缩
 const AI_CTX_HARD   = 0.92;                 // 超过 92% 拒绝继续发送
-let aiFloatState = { open:false, x:0, y:0, w:360, h:460, attach:true, ctx:[] };
+let aiFloatState = { open:false, x:0, y:0, w:360, h:460, attachQ:true, attachPassage:true, ctx:[] };
 let aiFloatBusy = false, aiAbort = null;
 
 function aiLoadFloat(){
@@ -6172,21 +6179,25 @@ function aiApplyFloatLayout(){
   p.style.left=aiFloatState.x+"px"; p.style.top=aiFloatState.y+"px";
 }
 /* 当前题 + 同篇原文，按预算截断 */
-function aiCurrentContext(){
+/* 按勾选组装上下文：附题目 / 附原文互相独立，都不勾就返回空串 */
+function aiCurrentContext(withQ, withPassage){
   const g=groups[gIdx];
-  if(!g) return "（当前未在开始答题状态，只回答一般问题。）";
+  if(!g) return "";
   const q=(g.qs||[]).find(x=>answers[x.id]===undefined) || (g.qs||[])[0];
-  if(!q) return "（本篇没有题目。）";
+  if(!q) return "";
   const pick=(s,n)=>String(s||"").replace(/⟦\/?i⟧/g,"").slice(0,n);
-  let out="【当前题目】\n"+pick(q.stem,600)+"\n";
-  (q.options||[]).forEach((o,i)=>{
-    let t=pick(typeof o==="string"?o:(o&&o.text),200);
-    t=t.replace(/^[A-Za-z]\.\s*/,"");            // 选项自带 A. 前缀，别重复加
-    out+=String.fromCharCode(65+i)+". "+t+"\n";
-  });
-  out+="\n【同篇原文】\n"+pick(g.passage,3600);
-  const a=answers[q.id];
-  if(a!==undefined && a!==null && a!=="") out+="\n\n【我的作答】"+pick(Array.isArray(a)?a.join(","):a,200);
+  let out="";
+  if(withQ){
+    out+="【当前题目】\n"+pick(q.stem,600)+"\n";
+    (q.options||[]).forEach((o,i)=>{
+      let t=pick(typeof o==="string"?o:(o&&o.text),200);
+      t=t.replace(/^[A-Za-z]\.\s*/,"");          // 选项自带 A. 前缀，别重复加
+      out+=String.fromCharCode(65+i)+". "+t+"\n";
+    });
+    const a=answers[q.id];
+    if(a!==undefined && a!==null && a!=="") out+="\n【我的作答】"+pick(Array.isArray(a)?a.join(","):a,200);
+  }
+  if(withPassage && g.passage) out+=(out?"\n\n":"")+"【同篇原文】\n"+pick(g.passage,3600);
   return out;
 }
 function aiCompressContext(){
@@ -6208,11 +6219,17 @@ async function aiFloatSend(){
   const used=aiCtxTokens();
   if(used/AI_CTX_LIMIT>=AI_CTX_HARD){ aiAddMsg("bot","上下文已接近上限，请先点「压缩上下文」再继续提问。",true); return; }
   const withQ=!!(aiFloatEl("aiAttachQ")&&aiFloatEl("aiAttachQ").checked);
+  const withP=!!(aiFloatEl("aiAttachPassage")&&aiFloatEl("aiAttachPassage").checked);
+  const context=aiCurrentContext(withQ,withP);
   let userText=q;
-  if(withQ) userText="题目与原文如下：\n"+aiCurrentContext()+"\n\n我的问题：\n"+q;
+  if(context){
+    const tag=withQ&&withP ? "题目与原文" : (withQ ? "题目" : "原文");
+    userText="以下是"+tag+"：\n"+context+"\n\n我的问题：\n"+q;
+  }
   aiFloatState.ctx.push({role:"user",content:userText});
   aiFloatState.ctx.push({role:"assistant",content:""});
-  aiAddMsg("user", q+(withQ?"　📎已附原题":""));
+  const pins=[]; if(withQ) pins.push("题目"); if(withP) pins.push("原文");
+  aiAddMsg("user", q+(pins.length?"　📎已附"+pins.join("+"):""));
   if(inp) inp.value="";
   const bot=aiFloatEl("aiChatLog") && aiFloatEl("aiChatLog").lastElementChild;
   aiUpdateMeter(); aiSaveFloat();
@@ -6300,8 +6317,13 @@ function bindAIFloat(){
   const compress=aiFloatEl("aiCompressBtn"); if(compress) compress.onclick=aiCompressContext;
   const inp=aiFloatEl("aiInput");
   if(inp) inp.onkeydown=ev=>{ if(ev && ev.key==="Enter" && (ev.ctrlKey||ev.metaKey)){ ev.preventDefault(); aiFloatSend(); } };
-  const att=aiFloatEl("aiAttachQ");
-  if(att){ att.checked=!!aiFloatState.attach; att.onchange=()=>{ aiFloatState.attach=att.checked; aiSaveFloat(); }; }
+  const att=aiFloatEl("aiAttachQ"), attP=aiFloatEl("aiAttachPassage");
+  // 兼容旧版单一 attach：旧数据里 attach=false 表示两个都不附
+  if(aiFloatState.attach===false){ aiFloatState.attachQ=false; aiFloatState.attachPassage=false; delete aiFloatState.attach; }
+  if(att){ att.checked=aiFloatState.attachQ!==false;
+    att.onchange=()=>{ aiFloatState.attachQ=att.checked; aiSaveFloat(); }; }
+  if(attP){ attP.checked=aiFloatState.attachPassage!==false;
+    attP.onchange=()=>{ aiFloatState.attachPassage=attP.checked; aiSaveFloat(); }; }
 
   /* 拖动标题栏 */
   const head=aiFloatEl("aiFloatHead");
