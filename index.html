@@ -462,10 +462,13 @@
   .jump-rail button:hover{background:var(--chip);border-color:var(--brand);transform:scale(1.06)}
   .jump-rail button:active{transform:scale(.96)}
   /* ---- AI 助手悬浮窗 ---- */
-  #aiFab{position:fixed;right:16px;bottom:calc(18px + var(--safe-b,0px));z-index:190;width:46px;height:46px;
-    border-radius:50%;border:1px solid var(--brand);background:var(--brand);color:#fff;font-size:20px;
-    cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.22)}
-  #aiFab:hover{transform:scale(1.06)}
+  #aiFab{position:fixed;right:16px;bottom:calc(18px + var(--safe-b,0px));z-index:190;
+    height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--brand);background:var(--brand);
+    color:#fff;font-size:14px;font-weight:600;letter-spacing:.02em;display:inline-flex;align-items:center;gap:6px;
+    cursor:pointer;box-shadow:0 4px 14px rgba(47,111,237,.35)}
+  #aiFab .fab-ico{font-size:16px;line-height:1}
+  #aiFab:hover{filter:brightness(1.06);transform:translateY(-1px)}
+  #aiFab:active{transform:translateY(0)}
   .ai-float{position:fixed;z-index:191;background:#fff;border:1px solid var(--line);border-radius:12px;
     box-shadow:0 10px 34px rgba(0,0,0,.22);display:flex;flex-direction:column;overflow:hidden;
     font-size:13px;min-width:280px;min-height:220px}
@@ -549,6 +552,8 @@
     .jump-rail{right:6px;top:auto;bottom:calc(14px + var(--safe-b));transform:none}
     .jump-rail button{width:42px;height:42px;opacity:.94}
     .jump-rail button:active{opacity:1}
+    /* 窄屏：AI 按钮挪到跳转栏上方，避免两个圆形按钮叠在一起 */
+    #aiFab{right:10px;bottom:calc(118px + var(--safe-b));height:42px;padding:0 14px;font-size:13px}
     /* 热力图全年 53 列放不进手机宽度，这里给个可滑动的暗示 */
     .hm-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
     .hm-wrap::after{content:"";display:block}
@@ -1051,7 +1056,7 @@
 </div>
 
 <!-- AI 助手悬浮窗：点击右下角按钮展开；标题栏可拖动，右下角可缩放 -->
-<button id="aiFab" title="AI 助手" aria-label="打开 AI 助手">✦</button>
+<button id="aiFab" title="AI 助手（提问 / 讲解这道题）" aria-label="打开 AI 助手"><span class="fab-ico">✦</span>AI 助手</button>
 <section id="aiFloat" class="ai-float hidden" aria-label="AI 助手">
   <div class="ai-float-head" id="aiFloatHead">
     <b>🤖 AI 助手</b>
@@ -3762,7 +3767,9 @@ function init(){
   if(!BANK){
     $("#headMeta").textContent = "未检测到题库";
     $("#srcNote").textContent = "请将 bank.js 与本文件放同一目录，或在设置中导入题库。";
-    renderStat(0); renderFilters(); bindSetup(); renderRight(); renderRecords(); return;
+    renderStat(0); renderFilters(); bindSetup(); renderRight(); renderRecords();
+    bindAIFloat(); bindQuickRead();   // 没题库时悬浮窗仍要能开（可问一般问题）
+    return;
   }
   $("#headMeta").textContent = `${BANK.meta.title} · 共 ${BANK.questions.length} 题`;
   $("#srcNote").textContent = "当前题库来源：" + BANK_SOURCE + (BANK.meta.note? "（"+BANK.meta.note+"）":"");
