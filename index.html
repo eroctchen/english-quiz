@@ -487,6 +487,21 @@
   .ai-attach-row{display:flex;align-items:center;gap:12px;margin-bottom:7px;font-size:11.5px;color:var(--sub)}
   .ai-attach-row label{display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
   .ai-attach-note{margin-left:auto;font-size:10.5px;opacity:.75;white-space:nowrap}
+  .ai-pick-btn{border:1px solid var(--line);background:#fff;border-radius:5px;padding:1px 6px;font-size:11px;
+    color:var(--brand);cursor:pointer;white-space:nowrap}
+  .ai-pick-btn:hover{border-color:var(--brand);background:var(--chip)}
+  .ai-qpicker{border:1px solid var(--line);border-radius:8px;background:#fff;margin-bottom:7px;overflow:hidden}
+  .ai-qpicker.hidden{display:none}
+  .ai-qpicker-head{display:flex;align-items:center;gap:6px;padding:5px 8px;background:var(--chip);font-size:11px}
+  .ai-qpicker-head b{flex:1}
+  .ai-qpicker-head button{border:none;background:none;color:var(--brand);cursor:pointer;font-size:11px;padding:2px 4px}
+  .ai-qpicker-list{max-height:170px;overflow:auto;padding:4px 8px}
+  .ai-qpicker-list label{display:flex;align-items:flex-start;gap:6px;padding:4px 0;font-size:11.5px;
+    line-height:1.45;cursor:pointer;border-bottom:1px dashed var(--line)}
+  .ai-qpicker-list label:last-child{border-bottom:none}
+  .ai-qpicker-list .qno{color:var(--brand);font-weight:600;white-space:nowrap}
+  .ai-qpicker-list .qtxt{color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ai-qpicker-empty{padding:10px;font-size:11.5px;color:var(--sub)}
   .ai-ctx-row{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:11.5px;color:var(--sub)}
   .ai-ctx-row label{display:flex;align-items:center;gap:4px;cursor:pointer}
   .ai-meter{height:6px;border-radius:4px;background:#e5e9ef;overflow:hidden;flex:1;min-width:60px}
@@ -1073,9 +1088,15 @@
   </div>
   <div class="ai-float-foot">
     <div class="ai-attach-row">
-      <label title="附上当前题的题干、选项和我的作答"><input type="checkbox" id="aiAttachQ" checked> 附题目</label>
+      <label title="附上所选题目的题干、选项和我的作答"><input type="checkbox" id="aiAttachQ" checked> 附题目</label>
+      <button class="ai-pick-btn" id="aiPickQ" title="选择当前节的题目">选题 <span id="aiPickCount">0</span> ▾</button>
       <label title="附上当前篇的阅读原文"><input type="checkbox" id="aiAttachPassage" checked> 附原文</label>
-      <span class="ai-attach-note">勾选的内容才会随问题发送</span>
+      <span class="ai-attach-note" id="aiAttachNote">勾选的内容才会随问题发送</span>
+    </div>
+    <div class="ai-qpicker hidden" id="aiQPicker" aria-label="选择要附上的题目">
+      <div class="ai-qpicker-head"><b>本节题目（可多选）</b>
+        <button id="aiQAll">全选</button><button id="aiQNone">清空</button><button id="aiQDone">完成</button></div>
+      <div class="ai-qpicker-list" id="aiQList"></div>
     </div>
     <div class="ai-ctx-row">
       <span class="ai-meter" id="aiMeter"><i id="aiMeterBar"></i></span>
@@ -6095,7 +6116,8 @@ const LS_AI_FLOAT   = "cet4_ai_float_v1";   // { open, x, y, w, h, attach, ctx: 
 const AI_CTX_LIMIT  = 960000;               // 上下文预算（字符≈token 的粗口径），与截图同量级
 const AI_CTX_WARN   = 0.75;                 // 超过 75% 提示压缩
 const AI_CTX_HARD   = 0.92;                 // 超过 92% 拒绝继续发送
-let aiFloatState = { open:false, x:0, y:0, w:360, h:460, attachQ:true, attachPassage:true, ctx:[] };
+let aiFloatState = { open:false, x:0, y:0, w:360, h:460, attachQ:true, attachPassage:true,
+                     attachQIds:null, ctx:[] };   // attachQIds: 本节要附的题号数组；null=默认当前题
 let aiFloatBusy = false, aiAbort = null;
 
 function aiLoadFloat(){
@@ -6179,26 +6201,88 @@ function aiApplyFloatLayout(){
   p.style.left=aiFloatState.x+"px"; p.style.top=aiFloatState.y+"px";
 }
 /* 当前题 + 同篇原文，按预算截断 */
+/* 本节里实际要附的题目：默认当前题；选题器里勾了就用勾中的（按本节顺序） */
+function aiSelectedQuestions(){
+  const g=groups[gIdx]; if(!g) return [];
+  const qs=g.qs||[]; if(!qs.length) return [];
+  const ids=aiFloatState.attachQIds;
+  if(!Array.isArray(ids) || !ids.length){
+    const cur=qs.find(x=>answers[x.id]===undefined) || qs[0];
+    return cur ? [cur] : [];
+  }
+  const set=new Set(ids);
+  return qs.filter(q=>set.has(String(qNo(q)||q.id)));
+}
 /* 按勾选组装上下文：附题目 / 附原文互相独立，都不勾就返回空串 */
 function aiCurrentContext(withQ, withPassage){
   const g=groups[gIdx];
   if(!g) return "";
-  const q=(g.qs||[]).find(x=>answers[x.id]===undefined) || (g.qs||[])[0];
-  if(!q) return "";
   const pick=(s,n)=>String(s||"").replace(/⟦\/?i⟧/g,"").slice(0,n);
   let out="";
   if(withQ){
-    out+="【当前题目】\n"+pick(q.stem,600)+"\n";
-    (q.options||[]).forEach((o,i)=>{
-      let t=pick(typeof o==="string"?o:(o&&o.text),200);
-      t=t.replace(/^[A-Za-z]\.\s*/,"");          // 选项自带 A. 前缀，别重复加
-      out+=String.fromCharCode(65+i)+". "+t+"\n";
+    const qs=aiSelectedQuestions();
+    const block=qs.map(q=>{
+      let s="【第 "+(qNo(q)||"")+" 题】\n"+pick(q.stem,600)+"\n";
+      (q.options||[]).forEach((o,i)=>{
+        let t=pick(typeof o==="string"?o:(o&&o.text),200);
+        t=t.replace(/^[A-Za-z]\.\s*/,"");        // 选项自带 A. 前缀，别重复加
+        s+=String.fromCharCode(65+i)+". "+t+"\n";
+      });
+      const a=answers[q.id];
+      if(a!==undefined && a!==null && a!=="") s+="\n【我的作答】"+pick(Array.isArray(a)?a.join(","):a,200);
+      return s;
     });
-    const a=answers[q.id];
-    if(a!==undefined && a!==null && a!=="") out+="\n【我的作答】"+pick(Array.isArray(a)?a.join(","):a,200);
+    if(block.length) out+=block.join("\n\n");
   }
   if(withPassage && g.passage) out+=(out?"\n\n":"")+"【同篇原文】\n"+pick(g.passage,3600);
   return out;
+}
+/* 选题器：列出当前节所有题目，勾选要随问题一起发的 */
+function aiRenderQPicker(){
+  const box=aiFloatEl("aiQList"); if(!box) return;
+  const g=groups[gIdx], qs=(g&&g.qs)||[];
+  const ids=aiFloatState.attachQIds;
+  const cur=qs.find(x=>answers[x.id]===undefined) || qs[0];
+  const chosen = Array.isArray(ids) && ids.length ? new Set(ids)
+               : new Set(cur ? [String(qNo(cur)||cur.id)] : []);
+  box.innerHTML="";
+  if(!qs.length){
+    const d=document.createElement("div"); d.className="ai-qpicker-empty"; d.textContent="当前没有题目（不在答题状态）";
+    box.appendChild(d); return;
+  }
+  qs.forEach(q=>{
+    const no=String(qNo(q)||"");
+    const label=document.createElement("label");
+    const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=chosen.has(no);
+    cb.onchange=()=>{
+      const now=new Set();
+      box.querySelectorAll("input[type=checkbox]").forEach(x=>{ if(x.checked) now.add(x.dataset.no); });
+      aiFloatState.attachQIds=[...now];
+      aiSaveFloat(); aiUpdatePickCount();
+    };
+    cb.dataset.no=no;
+    label.appendChild(cb);
+    const num=document.createElement("span"); num.className="qno"; num.textContent=no+".";
+    label.appendChild(num);
+    const txt=document.createElement("span"); txt.className="qtxt";
+    txt.textContent=String(q.stem||"（听力题，题干在音频中）").replace(/⟦\/?i⟧/g,"").slice(0,60);
+    label.appendChild(txt);
+    box.appendChild(label);
+  });
+  aiUpdatePickCount();
+}
+function aiUpdatePickCount(){
+  const el=aiFloatEl("aiPickCount"); if(!el) return;
+  const n=aiSelectedQuestions().length;
+  el.textContent=String(n);
+  const note=aiFloatEl("aiAttachNote");
+  if(note) note.textContent=n>1 ? ("已选 "+n+" 题") : "勾选的内容才会随问题发送";
+}
+function aiToggleQPicker(on){
+  const box=aiFloatEl("aiQPicker"); if(!box) return;
+  const show = (typeof on==="boolean") ? on : box.classList.contains("hidden");
+  box.classList.toggle("hidden", !show);
+  if(show) aiRenderQPicker();
 }
 function aiCompressContext(){
   if(!aiFloatState.ctx.length){ toast("还没有可压缩的对话"); return; }
@@ -6324,6 +6408,23 @@ function bindAIFloat(){
     att.onchange=()=>{ aiFloatState.attachQ=att.checked; aiSaveFloat(); }; }
   if(attP){ attP.checked=aiFloatState.attachPassage!==false;
     attP.onchange=()=>{ aiFloatState.attachPassage=attP.checked; aiSaveFloat(); }; }
+  /* 选题器 */
+  const pickBtn=aiFloatEl("aiPickQ");
+  if(pickBtn) pickBtn.onclick=()=>aiToggleQPicker();
+  const qAll=aiFloatEl("aiQAll"), qNone=aiFloatEl("aiQNone"), qDone=aiFloatEl("aiQDone");
+  if(qAll) qAll.onclick=()=>{
+    const box=aiFloatEl("aiQList"); if(!box) return;
+    box.querySelectorAll("input[type=checkbox]").forEach(x=>{ x.checked=true; });
+    aiFloatState.attachQIds=[...box.querySelectorAll("input[type=checkbox]")].map(x=>x.dataset.no);
+    aiSaveFloat(); aiUpdatePickCount();
+  };
+  if(qNone) qNone.onclick=()=>{
+    const box=aiFloatEl("aiQList"); if(!box) return;
+    box.querySelectorAll("input[type=checkbox]").forEach(x=>{ x.checked=false; });
+    aiFloatState.attachQIds=[]; aiSaveFloat(); aiUpdatePickCount();
+  };
+  if(qDone) qDone.onclick=()=>aiToggleQPicker(false);
+  aiUpdatePickCount();
 
   /* 拖动标题栏 */
   const head=aiFloatEl("aiFloatHead");
