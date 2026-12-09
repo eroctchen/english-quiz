@@ -517,6 +517,10 @@
   .ai-meter.warn i{background:#e8912d}
   .ai-meter.danger i{background:var(--err)}
   .ai-ctx-txt{white-space:nowrap;font-variant-numeric:tabular-nums}
+  .ai-quick-q{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px}
+  .ai-quick-q button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:3px 9px;
+    font-size:11px;color:var(--sub);cursor:pointer;white-space:nowrap}
+  .ai-quick-q button:hover{border-color:var(--brand);color:var(--brand);background:var(--chip)}
   .ai-input{width:100%;min-height:52px;resize:vertical;border:1px solid var(--line);border-radius:8px;
     padding:7px 9px;font:inherit;line-height:1.5;box-sizing:border-box}
   .ai-send-row{display:flex;gap:6px;margin-top:6px}
@@ -1164,7 +1168,14 @@
       <span id="aiCompressMsg">上下文快满了，建议压缩后再问。</span>
       <button id="aiCompressBtn">压缩上下文</button>
     </div>
-    <textarea class="ai-input" id="aiInput" placeholder="输入问题…（Ctrl+Enter 发送）"></textarea>
+    <div class="ai-quick-q" id="aiQuickQ">
+      <button type="button" data-q="为什么选这个答案？">为什么</button>
+      <button type="button" data-q="我选的错哪里？">我选的错哪里</button>
+      <button type="button" data-q="这道题的解题思路是什么？">解题思路</button>
+      <button type="button" data-q="定位句在哪里？">定位句</button>
+      <button type="button" data-q="其他选项为什么不对？">排除选项</button>
+    </div>
+    <textarea class="ai-input" id="aiInput" placeholder="输入问题…（Enter 发送，Shift+Enter 换行）"></textarea>
     <div class="ai-send-row">
       <button class="btn ghost mini" id="aiStop" style="display:none">停止</button>
       <button class="btn mini" id="aiSend">发送</button>
@@ -6272,24 +6283,40 @@ function winUpdateRecall(st, el, recall, onReset){
 /* 绑拖动（标题栏）与八向缩放；st.x/st.y/st.w/st.h 会被原地修改 */
 function winBindDragResize(el, head, st, recall, opts){
   const o=opts||{}, minW=o.minW||240, minH=o.minH||160, onSave=o.onSave, onLayout=o.onLayout;
+  /* 拖动：标题栏直接拖；窗口任意处按住 Ctrl 也能拖（标题栏被拖出屏幕时用来抓回来） */
+  const startDrag=(ev, node)=>{
+    if(ev.button!==undefined && ev.button!==0) return;
+    const sx=ev.clientX, sy=ev.clientY, ox=st.x, oy=st.y;
+    try{ node.setPointerCapture(ev.pointerId); }catch(_){}
+    const move=e=>{
+      st.x=ox+(e.clientX-sx); st.y=oy+(e.clientY-sy);   // 不夹：允许拖出屏幕
+      winApplyLayout(st,el,minW,minH);
+      winUpdateRecall(st,el,recall,onSave);
+      if(onLayout) onLayout();
+    };
+    const up=()=>{
+      node.removeEventListener("pointermove",move); node.removeEventListener("pointerup",up);
+      if(onSave) onSave();
+    };
+    node.addEventListener("pointermove",move); node.addEventListener("pointerup",up);
+  };
   if(head && !head._winBound){
     head._winBound=true;
     head.addEventListener("pointerdown", ev=>{
       if(ev.target && ev.target.tagName==="BUTTON") return;
-      const sx=ev.clientX, sy=ev.clientY, ox=st.x, oy=st.y;
-      try{ head.setPointerCapture(ev.pointerId); }catch(_){}
-      const move=e=>{
-        st.x=ox+(e.clientX-sx); st.y=oy+(e.clientY-sy);   // 不夹：允许拖出屏幕
-        winApplyLayout(st,el,minW,minH);
-        winUpdateRecall(st,el,recall,onSave);
-        if(onLayout) onLayout();
-      };
-      const up=()=>{
-        head.removeEventListener("pointermove",move); head.removeEventListener("pointerup",up);
-        if(onSave) onSave();
-      };
-      head.addEventListener("pointermove",move); head.addEventListener("pointerup",up);
+      startDrag(ev, head);
     });
+  }
+  /* Ctrl + 窗口任意位置拖动（避开缩放把手，避免和缩放冲突） */
+  if(el && !el._winCtrlBound){
+    el._winCtrlBound=true;
+    el.addEventListener("pointerdown", ev=>{
+      if(!(ev.ctrlKey||ev.metaKey)) return;
+      if(ev.target && (ev.target.tagName==="BUTTON" || ev.target.tagName==="INPUT" ||
+         ev.target.tagName==="TEXTAREA" || (ev.target.classList && ev.target.classList.contains("win-handle")))) return;
+      ev.preventDefault();
+      startDrag(ev, el);
+    }, true);
   }
   if(el && !el._winResizeBound){
     el._winResizeBound=true;
@@ -6514,14 +6541,30 @@ function aiApplyFloatLayout(){
 }
 /* 当前题 + 同篇原文，按预算截断 */
 /* 本节里实际要附的题目：默认当前题；选题器里勾了就用勾中的（按本节顺序） */
+/* 本节做错的题：已作答且和标准答案不一致（多选按集合比较） */
+function aiWrongInSection(){
+  const g=groups[gIdx]; if(!g) return [];
+  return (g.qs||[]).filter(q=>{
+    const a=answers[q.id];
+    if(a===undefined || a===null || a==="") return false;
+    const norm=x=>Array.isArray(x)?x.slice().sort().join(","):String(x||"");
+    return norm(a)!==norm(q.answer);
+  });
+}
+/* 默认要附的题：优先本节错题；没错题就用当前未答/第一题 */
+function aiDefaultQuestions(){
+  const g=groups[gIdx]; if(!g) return [];
+  const qs=g.qs||[];
+  const wrong=aiWrongInSection();
+  if(wrong.length) return wrong;
+  const cur=qs.find(x=>answers[x.id]===undefined) || qs[0];
+  return cur ? [cur] : [];
+}
 function aiSelectedQuestions(){
   const g=groups[gIdx]; if(!g) return [];
   const qs=g.qs||[]; if(!qs.length) return [];
   const ids=aiFloatState.attachQIds;
-  if(!Array.isArray(ids) || !ids.length){
-    const cur=qs.find(x=>answers[x.id]===undefined) || qs[0];
-    return cur ? [cur] : [];
-  }
+  if(!Array.isArray(ids) || !ids.length) return aiDefaultQuestions();
   const set=new Set(ids);
   return qs.filter(q=>set.has(String(qNo(q)||q.id)));
 }
@@ -6558,9 +6601,9 @@ function aiRenderQPicker(){
   const box=aiFloatEl("aiQList"); if(!box) return;
   const g=groups[gIdx], qs=(g&&g.qs)||[];
   const ids=aiFloatState.attachQIds;
-  const cur=qs.find(x=>answers[x.id]===undefined) || qs[0];
+  const def=aiDefaultQuestions();
   const chosen = Array.isArray(ids) && ids.length ? new Set(ids)
-               : new Set(cur ? [String(qNo(cur)||cur.id)] : []);
+               : new Set(def.map(q=>String(qNo(q)||q.id)));
   box.innerHTML="";
   if(!qs.length){
     const d=document.createElement("div"); d.className="ai-qpicker-empty"; d.textContent="当前没有题目（不在答题状态）";
@@ -6718,7 +6761,22 @@ function bindAIFloat(){
   const stop=aiFloatEl("aiStop"); if(stop) stop.onclick=()=>{ try{ aiAbort&&aiAbort.abort(); }catch(e){} };
   const compress=aiFloatEl("aiCompressBtn"); if(compress) compress.onclick=aiCompressContext;
   const inp=aiFloatEl("aiInput");
-  if(inp) inp.onkeydown=ev=>{ if(ev && ev.key==="Enter" && (ev.ctrlKey||ev.metaKey)){ ev.preventDefault(); aiFloatSend(); } };
+  if(inp) inp.onkeydown=ev=>{
+    if(!ev || ev.key!=="Enter") return;
+    if(ev.shiftKey) return;                       // Shift+Enter 换行
+    ev.preventDefault();                          // Enter（含 Ctrl+Enter）直接发送
+    aiFloatSend();
+  };
+  const quick=aiFloatEl("aiQuickQ");
+  if(quick && !quick._bound){
+    quick._bound=true;
+    quick.addEventListener("click", ev=>{
+      const b=ev.target && ev.target.closest ? ev.target.closest("button[data-q]") : null;
+      if(!b) return;
+      const txt=b.getAttribute("data-q")||"";
+      if(inp){ inp.value=txt; inp.focus(); try{ inp.setSelectionRange(txt.length,txt.length); }catch(_){} }
+    });
+  }
   const att=aiFloatEl("aiAttachQ"), attP=aiFloatEl("aiAttachPassage"), attA=aiFloatEl("aiAttachAns");
   // 兼容旧版单一 attach：旧数据里 attach=false 表示两个都不附
   if(aiFloatState.attach===false){ aiFloatState.attachQ=false; aiFloatState.attachPassage=false; delete aiFloatState.attach; }
