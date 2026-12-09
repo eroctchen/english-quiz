@@ -324,6 +324,11 @@
   .modal-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);font-size:16px}
   .modal-x{border:none;background:transparent;font-size:16px;color:var(--sub);cursor:pointer;padding:3px 7px}
   .modal-body{padding:14px 18px}
+  /* 设置窗固定高度：切子页时内容多少不同，窗口不该跟着抽高抽矮 */
+  .modal-set{height:min(660px,90vh);display:flex;flex-direction:column;overflow:hidden}
+  .modal-set .set-tabs{flex:0 0 auto}
+  .modal-set .modal-body{flex:1 1 auto;overflow-y:auto;min-height:0}
+  .modal-set .modal-foot{flex:0 0 auto}
   .set-row{margin:12px 0}
   .set-row>label{display:block;font-size:13.5px;font-weight:600;margin-bottom:6px}
   .set-row input[type=range]{width:100%}
@@ -539,8 +544,10 @@
   .read-win-head button:hover{color:var(--brand)}
   .read-win-body{flex:1;overflow:auto;padding:9px 11px;min-height:0;line-height:1.6}
   .read-win-body .rw-stem{font-weight:600;margin:0 0 8px;word-break:break-word}
-  .read-win-body .rw-opt{display:block;padding:4px 7px;margin:3px 0;border:1px solid var(--line);
-    border-radius:6px;word-break:break-word}
+  .read-win-body .rw-opt{display:block;width:100%;text-align:left;padding:5px 8px;margin:3px 0;
+    border:1px solid var(--line);border-radius:6px;word-break:break-word;background:#fff;
+    color:var(--text);font:inherit;line-height:1.5;cursor:pointer}
+  .read-win-body .rw-opt:hover{border-color:var(--brand);background:var(--chip)}
   .read-win-body .rw-opt.sel{border-color:var(--brand);background:var(--chip);font-weight:600}
   .read-win-body .rw-empty{color:var(--sub);font-size:12px}
   /* ---- 通用浮窗：八向缩放 + 越界回拉把手 ---- */
@@ -554,16 +561,19 @@
   .win-handle.sw{left:-3px;bottom:-3px;width:14px;height:14px;cursor:nesw-resize}
   .win-handle.se{right:-3px;bottom:-3px;width:14px;height:14px;cursor:nwse-resize}
   /* 窗口被拖出屏幕时，在边缘露出的回拉把手 */
-  .win-recall{position:fixed;z-index:255;display:none;width:26px;height:46px;border:1px solid var(--brand);
-    background:var(--brand);color:#fff;border-radius:0 8px 8px 0;cursor:pointer;font-size:15px;
-    line-height:44px;text-align:center;box-shadow:0 3px 10px rgba(47,111,237,.4)}
+  .win-recall{position:fixed;z-index:400;display:none;border:1px solid var(--brand);
+    background:var(--brand);color:#fff;cursor:pointer;font-size:11px;font-weight:700;
+    box-shadow:0 3px 14px rgba(47,111,237,.55);writing-mode:vertical-rl;letter-spacing:2px;
+    padding:6px 3px;line-height:1.2}
   .win-recall.on{display:block}
-  .win-recall.right{left:0;border-radius:0 8px 8px 0}
-  .win-recall.left{right:0;border-radius:8px 0 0 8px}
-  .win-recall.top{bottom:0;left:50%;transform:translateX(-50%);width:46px;height:26px;line-height:24px;
-    border-radius:8px 8px 0 0}
-  .win-recall.bottom{top:0;left:50%;transform:translateX(-50%);width:46px;height:26px;line-height:24px;
-    border-radius:0 0 8px 8px}
+  .win-recall.right{left:0;top:50%;transform:translateY(-50%);width:26px;height:64px;
+    border-radius:0 8px 8px 0}
+  .win-recall.left{right:0;top:50%;transform:translateY(-50%);width:26px;height:64px;
+    border-radius:8px 0 0 8px}
+  .win-recall.top{bottom:0;left:50%;transform:translateX(-50%);width:64px;height:26px;
+    writing-mode:horizontal-tb}
+  .win-recall.bottom{top:0;left:50%;transform:translateX(-50%);width:64px;height:26px;
+    writing-mode:horizontal-tb}
   .ai-resize{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;
     background:linear-gradient(135deg,transparent 45%,var(--line) 45%,var(--line) 55%,transparent 55%,transparent 70%,var(--line) 70%,var(--line) 80%,transparent 80%)}
   /* ---- 用户排版：字号 / 行距 ---- */
@@ -6060,7 +6070,13 @@ function advanceAfterAnswer(q){
 }
 /* 键盘作答：把选项 key 当成点击 */
 function pickByKey(key){
-  const btns=document.querySelectorAll("#questionArea .opt");
+  /* 关键：只在「当前题」里找选项。之前扫整篇 .opt，导致按 B 永远答第一题的 B。
+     当前题 = 本篇第一道未答的题；都答完则用最后一道，避免按了没反应。 */
+  const g=groups[gIdx]; if(!g||!(g.qs||[]).length) return false;
+  const q=firstUnanswered(g) || g.qs[g.qs.length-1];
+  const card=document.querySelector('#questionArea .qcard[data-qid="'+q.id+'"]');
+  const scope=card||document;
+  const btns=scope.querySelectorAll(".opt");
   for(let i=0;i<btns.length;i++){
     if(btns[i].dataset && String(btns[i].dataset.key||"").toUpperCase()===key.toUpperCase()){
       if(btns[i].onclick) btns[i].onclick();
@@ -6224,21 +6240,25 @@ function winApplyLayout(st, el, minW, minH){
 function winUpdateRecall(st, el, recall, onReset){
   if(!recall) return;
   const vw=window.innerWidth||1200, vh=window.innerHeight||800;
-  const visX = st.x < vw-30 && st.x+st.w > 30;
-  const visY = st.y < vh-30 && st.y+st.h > 30;
-  const outside=!visX || !visY;
-  recall.classList.toggle("on", !!outside);
-  if(!outside){ recall.className="win-recall"; return; }
-  /* 先判左右：从左边出去→把手贴左边缘；右边出去→贴右边缘；否则上下 */
+  const w=st.w||360, h=st.h||460;
+  /* 可见宽度/高度不足窗口的 1/3（或不足 60px）就算「拖丢了」，给回拉把手。
+     之前要求完全出屏才显示，用户把窗口拖到只剩一条缝时看不到把手，以为拉不回来。 */
+  const visW=Math.max(0, Math.min(st.x+w,vw)-Math.max(st.x,0));
+  const visH=Math.max(0, Math.min(st.y+h,vh)-Math.max(st.y,0));
+  const lost = visW < Math.min(60,w/3) || visH < Math.min(60,h/3);
+  if(!lost){ recall.className="win-recall"; recall.onclick=null; return; }
+  /* 哪边出去得多，把手就贴哪边；两个方向都出去按面积大的算 */
   let cls="on";
-  if(st.x+st.w<=30) cls+=" left";
-  else if(st.x>=vw-30) cls+=" right";
-  else if(st.y+st.h<=30) cls+=" bottom";
-  else cls+=" top";
+  const outL=Math.max(0,-st.x), outR=Math.max(0,st.x+w-vw);
+  const outT=Math.max(0,-st.y), outB=Math.max(0,st.y+h-vh);
+  const mx=Math.max(outL,outR), my=Math.max(outT,outB);
+  if(mx>=my) cls += (outR>=outL ? " right" : " left");
+  else cls += (outB>=outT ? " bottom" : " top");
   recall.className="win-recall "+cls;
+  recall.textContent="拉回 ↩";
   recall.onclick=()=>{
-    st.x=Math.max(8,Math.min(st.x,vw-st.w-8));
-    st.y=Math.max(8,Math.min(st.y,vh-st.h-8));
+    st.x=Math.max(8,Math.min(st.x,vw-w-8));
+    st.y=Math.max(8,Math.min(st.y,vh-h-8));
     winApplyLayout(st,el); winUpdateRecall(st,el,recall,onReset);
     try{ window.localStorage && onReset && onReset(); }catch(e){}
   };
@@ -6329,12 +6349,30 @@ function rwRender(){
   st.textContent=String(q.stem||"（听力题，题干在音频中）").replace(/⟦\/?i⟧/g,"");
   body.appendChild(st);
   (q.options||[]).forEach((o,i)=>{
-    const d=document.createElement("div"); d.className="rw-opt";
+    const key=optKey(o);
+    const b=document.createElement("button"); b.className="rw-opt";
+    b.type="button"; b.dataset.key=key;
     const a=answers[q.id];
     const val=Array.isArray(a)?a:(a!=null?[a]:[]);
-    if(val.includes(optKey(o))) d.classList.add("sel");
-    d.textContent=String(optText(o)||"").replace(/⟦\/?i⟧/g,"");
-    body.appendChild(d);
+    if(val.includes(key)) b.classList.add("sel");
+    b.textContent=String(key)+". "+String(optText(o)||"").replace(/⟦\/?i⟧/g,"");
+    b.onclick=()=>{
+      const shown = submitted || secSubmitted.has((groups[gIdx]||{}).key);
+      if(shown){ toast("已提交，不能改答案"); return; }
+      /* 触发主页面对应选项的 onclick —— 判分/进度/错题本走同一套逻辑，天然联动 */
+      const main=document.querySelector('#questionArea .qcard[data-qid="'+q.id+'"] .opt[data-key="'+key+'"]');
+      if(main && main.onclick) main.onclick();
+      else {
+        if(q.type==="multiple"){
+          let arr=Array.isArray(answers[q.id])?answers[q.id].slice():[];
+          if(arr.includes(key)) arr=arr.filter(x=>x!==key); else arr.push(key);
+          answers[q.id]=arr;
+        } else answers[q.id]=key;
+        doneSet.add(q.id); dropRes(q.id); saveDone(); saveAnswers(); renderProg(); renderQGrid(); touchRecord();
+        rwRender();
+      }
+    };
+    body.appendChild(b);
   });
   RWApply();
 }
