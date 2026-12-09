@@ -257,7 +257,10 @@
   /* ---- 右键查词 / 生词本 ---- */
   .vocab-pop{position:fixed;z-index:260;width:300px;max-width:calc(100vw - 20px);max-height:min(72vh,540px);overflow:auto;background:#fff;border:1px solid var(--line);
     border-radius:11px;box-shadow:0 10px 30px rgba(31,41,51,.20);padding:11px 12px;font-size:13px;color:var(--text)}
-  .vocab-pop .vp-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .vocab-pop .vp-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;cursor:move;user-select:none;
+    touch-action:none;border-bottom:1px dashed var(--line);padding-bottom:6px;margin-bottom:6px}
+  .vocab-pop .vp-head::after{content:"⠿";margin-left:auto;color:var(--sub);font-size:14px;align-self:center}
+  .vocab-pop.dragging{opacity:.92;box-shadow:0 14px 38px rgba(31,41,51,.30)}
   .vocab-pop .vp-w{font-size:18px;font-weight:800;color:var(--brand);word-break:break-all}
   .vocab-pop .vp-pos{font-size:12px;color:var(--sub)}
   .vocab-pop .vp-mean{margin:8px 0;padding:8px 10px;background:var(--chip);border-radius:8px;line-height:1.65}
@@ -525,6 +528,42 @@
   .keybind{min-width:74px;font-variant-numeric:tabular-nums}
   .keybind.recording{border-color:var(--brand);background:var(--chip);color:var(--brand);animation:kbPulse 1s infinite}
   @keyframes kbPulse{0%,100%{opacity:1}50%{opacity:.55}}
+  /* ---- 阅读小窗 ---- */
+  .read-win{position:fixed;z-index:192;background:#fff;border:1px solid var(--line);border-radius:11px;
+    box-shadow:0 8px 28px rgba(0,0,0,.20);display:flex;flex-direction:column;overflow:hidden;font-size:13px}
+  .read-win.hidden{display:none}
+  .read-win-head{display:flex;align-items:center;gap:5px;padding:6px 9px;background:var(--chip);
+    border-bottom:1px solid var(--line);cursor:move;user-select:none;touch-action:none}
+  .read-win-head b{flex:1;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .read-win-head button{border:none;background:none;cursor:pointer;font-size:15px;color:var(--sub);padding:1px 5px}
+  .read-win-head button:hover{color:var(--brand)}
+  .read-win-body{flex:1;overflow:auto;padding:9px 11px;min-height:0;line-height:1.6}
+  .read-win-body .rw-stem{font-weight:600;margin:0 0 8px;word-break:break-word}
+  .read-win-body .rw-opt{display:block;padding:4px 7px;margin:3px 0;border:1px solid var(--line);
+    border-radius:6px;word-break:break-word}
+  .read-win-body .rw-opt.sel{border-color:var(--brand);background:var(--chip);font-weight:600}
+  .read-win-body .rw-empty{color:var(--sub);font-size:12px}
+  /* ---- 通用浮窗：八向缩放 + 越界回拉把手 ---- */
+  .win-handle{position:absolute;z-index:3;background:transparent}
+  .win-handle.n{top:-3px;left:8px;right:8px;height:7px;cursor:ns-resize}
+  .win-handle.s{bottom:-3px;left:8px;right:8px;height:7px;cursor:ns-resize}
+  .win-handle.w{left:-3px;top:8px;bottom:8px;width:7px;cursor:ew-resize}
+  .win-handle.e{right:-3px;top:8px;bottom:8px;width:7px;cursor:ew-resize}
+  .win-handle.nw{left:-3px;top:-3px;width:14px;height:14px;cursor:nwse-resize}
+  .win-handle.ne{right:-3px;top:-3px;width:14px;height:14px;cursor:nesw-resize}
+  .win-handle.sw{left:-3px;bottom:-3px;width:14px;height:14px;cursor:nesw-resize}
+  .win-handle.se{right:-3px;bottom:-3px;width:14px;height:14px;cursor:nwse-resize}
+  /* 窗口被拖出屏幕时，在边缘露出的回拉把手 */
+  .win-recall{position:fixed;z-index:255;display:none;width:26px;height:46px;border:1px solid var(--brand);
+    background:var(--brand);color:#fff;border-radius:0 8px 8px 0;cursor:pointer;font-size:15px;
+    line-height:44px;text-align:center;box-shadow:0 3px 10px rgba(47,111,237,.4)}
+  .win-recall.on{display:block}
+  .win-recall.right{left:0;border-radius:0 8px 8px 0}
+  .win-recall.left{right:0;border-radius:8px 0 0 8px}
+  .win-recall.top{bottom:0;left:50%;transform:translateX(-50%);width:46px;height:26px;line-height:24px;
+    border-radius:8px 8px 0 0}
+  .win-recall.bottom{top:0;left:50%;transform:translateX(-50%);width:46px;height:26px;line-height:24px;
+    border-radius:0 0 8px 8px}
   .ai-resize{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;
     background:linear-gradient(135deg,transparent 45%,var(--line) 45%,var(--line) 55%,transparent 55%,transparent 70%,var(--line) 70%,var(--line) 80%,transparent 80%)}
   /* ---- 用户排版：字号 / 行距 ---- */
@@ -813,6 +852,8 @@
           <div class="note">单选 / 判断这类「点一下就有答案」的题，选完自动滚到下一题；匹配题、多选题需手动翻页，不受影响。</div></div>
         <div class="set-row"><label class="check"><input type="checkbox" id="setQuickRead"> 快速阅读模式</label>
           <div class="note">点题干或选项里的单词，会在同篇原文中把它（含 running→run 等变形）整词高亮出来，方便对照定位。</div></div>
+        <div class="set-row"><label class="check"><input type="checkbox" id="setReadWin"> 显示阅读小窗</label>
+          <div class="note">一个小浮窗显示当前题的题目与选项，读原文时不用来回滚动；可拖动、八向缩放，拖出屏幕边缘会有把手可拉回。</div></div>
       </section>
 
       <!-- ③ 按键绑定 -->
@@ -1090,6 +1131,7 @@
     <div class="ai-attach-row">
       <label title="附上所选题目的题干、选项和我的作答"><input type="checkbox" id="aiAttachQ" checked> 附题目</label>
       <button class="ai-pick-btn" id="aiPickQ" title="选择当前节的题目">选题 <span id="aiPickCount">0</span> ▾</button>
+      <label title="附上标准答案和解析，让 AI 按官方口径讲解"><input type="checkbox" id="aiAttachAns" checked> 附答案</label>
       <label title="附上当前篇的阅读原文"><input type="checkbox" id="aiAttachPassage" checked> 附原文</label>
       <span class="ai-attach-note" id="aiAttachNote">勾选的内容才会随问题发送</span>
     </div>
@@ -1112,8 +1154,28 @@
       <button class="btn mini" id="aiSend">发送</button>
     </div>
   </div>
-  <div class="ai-resize" id="aiResize" title="拖动缩放"></div>
+  <div class="win-handle n" data-dir="n"></div><div class="win-handle s" data-dir="s"></div>
+  <div class="win-handle w" data-dir="w"></div><div class="win-handle e" data-dir="e"></div>
+  <div class="win-handle nw" data-dir="nw"></div><div class="win-handle ne" data-dir="ne"></div>
+  <div class="win-handle sw" data-dir="sw"></div><div class="win-handle se" data-dir="se"></div>
 </section>
+<button class="win-recall" id="aiRecall" title="AI 助手窗口在屏幕外，点此拉回">↩</button>
+
+<!-- 阅读小窗：固定显示当前题与题干选项，读原文时不用回滚 -->
+<section id="readWin" class="read-win hidden" aria-label="阅读小窗">
+  <div class="read-win-head" id="readWinHead">
+    <b id="readWinTitle">当前题</b>
+    <button id="readWinPrev" title="上一题">‹</button>
+    <button id="readWinNext" title="下一题">›</button>
+    <button id="readWinClose" title="关闭">×</button>
+  </div>
+  <div class="read-win-body" id="readWinBody"></div>
+  <div class="win-handle n" data-dir="n"></div><div class="win-handle s" data-dir="s"></div>
+  <div class="win-handle w" data-dir="w"></div><div class="win-handle e" data-dir="e"></div>
+  <div class="win-handle nw" data-dir="nw"></div><div class="win-handle ne" data-dir="ne"></div>
+  <div class="win-handle sw" data-dir="sw"></div><div class="win-handle se" data-dir="se"></div>
+</section>
+<button class="win-recall" id="readRecall" title="阅读小窗在屏幕外，点此拉回">↩</button>
 
 <div class="toast" id="toast"></div>
 
@@ -1300,6 +1362,8 @@ const DEFAULT_SETTINGS={fontSize:15, lineGap:1.9, clozeMode:"drag", clozeMulti:f
                         quickRead:false,         // 快速阅读：点词标注原文
                         keys:null,               // 按键绑定（null=用默认）
                         showAiFab:true,          // 显示右下角 AI 助手悬浮按钮
+                        showReadWin:false,       // 阅读小窗（题目+选项）
+                        readWin:null,            // 阅读小窗位置尺寸 {x,y,w,h}
                         aiFabPos:null};          // 悬浮按钮位置 {x,y}（null=默认右下角）
 let settings=Object.assign({},DEFAULT_SETTINGS);
 const APP_VERSION="v1.6.0";          // 刷题器版本号（界面 / 进度文件 / 导出成绩）
@@ -1447,6 +1511,7 @@ function fillSettingsUI(){
   const anEl=document.getElementById("setAutoNext"); if(anEl) anEl.checked=settings.autoNext!==false;
   const fabEl=document.getElementById("setAiFab"); if(fabEl) fabEl.checked=settings.showAiFab!==false;
   const qrEl=document.getElementById("setQuickRead"); if(qrEl) qrEl.checked=!!settings.quickRead;
+  const rwEl=document.getElementById("setReadWin"); if(rwEl) rwEl.checked=!!settings.showReadWin;
   paintKeyBindings();               // 按键子页按钮文案
   const fv=document.getElementById("setFontVal"), gv=document.getElementById("setGapVal");
   if(fv) fv.textContent=settings.fontSize+"px";
@@ -1546,6 +1611,7 @@ function setSettingsFromUI(needRender){
   const an=document.getElementById("setAutoNext"); if(an) next.autoNext=!!an.checked;
   const fabSw=document.getElementById("setAiFab"); if(fabSw) next.showAiFab=!!fabSw.checked;
   const qr=document.getElementById("setQuickRead"); if(qr) next.quickRead=!!qr.checked;
+  const rw=document.getElementById("setReadWin"); if(rw) next.showReadWin=!!rw.checked;
   // 按键：录制中的临时状态不写盘，只保留已确认的
   if(settings.keys && typeof settings.keys==="object") next.keys=settings.keys;
   const cdm=document.getElementById("setCountdownMin");
@@ -1683,6 +1749,12 @@ function bindSettings(){
     setSettingsFromUI(false);
     if(!qrEl.checked) clearQuickRead();
     toast(qrEl.checked?"快速阅读已开启：点题干/选项里的单词，原文会标出来":"快速阅读已关闭");
+  };
+  const rwEl=document.getElementById("setReadWin");
+  if(rwEl) rwEl.onchange=()=>{
+    setSettingsFromUI(false);
+    rwSetVisible(rwEl.checked);
+    toast(rwEl.checked?"阅读小窗已显示":"阅读小窗已关闭");
   };
   /* ---- 按键子页 ---- */
   bindKeySettings();
@@ -3085,6 +3157,23 @@ function vocabPopup(){
   vocabPop=document.createElement("div");
   vocabPop.className="vocab-pop hidden";
   if(document.body && document.body.appendChild) document.body.appendChild(vocabPop);
+  /* 头部拖动：位置记在 p._drag，之后点词都沿用它，不再回右下 */
+  vocabPop.addEventListener("pointerdown", ev=>{
+    if(!ev.target || !ev.target.closest || !ev.target.closest(".vp-head")) return;
+    const p=vocabPop, r=p.getBoundingClientRect();
+    const sx=ev.clientX, sy=ev.clientY, ox=r.left, oy=r.top;
+    try{ p.setPointerCapture(ev.pointerId); }catch(_){}
+    p.classList.add("dragging");
+    const move=e=>{
+      p._drag={x:ox+(e.clientX-sx), y:oy+(e.clientY-sy)};
+      p.style.left=p._drag.x+"px"; p.style.top=p._drag.y+"px";
+    };
+    const up=()=>{
+      p.classList.remove("dragging");
+      p.removeEventListener("pointermove",move); p.removeEventListener("pointerup",up);
+    };
+    p.addEventListener("pointermove",move); p.addEventListener("pointerup",up);
+  });
   return vocabPop;
 }
 function closeVocabMenu(){ if(vocabPop) vocabPop.classList.add("hidden"); }
@@ -3129,10 +3218,20 @@ function showVocabMenu(hit, x, y){
   h+=`<button id="vpMark" class="${marked?"on":""}">${marked?"✅ 已标记不会 · 点此取消":"🚫 标记为不会"}</button>`+
      `<button id="vpClose" class="ghost">关闭</button>`;
   p.innerHTML=h;
-  const vw=window.innerWidth||1200, vh=window.innerHeight||800;
-  p.style.left=Math.max(8,Math.min(p._x+8,vw-320))+"px";
-  p.style.top=Math.max(8,Math.min(p._y+10,vh-180))+"px";
   p.classList.remove("hidden");
+  /* 定位：用户拖过就用拖动位置；否则贴着点击点，靠右/靠下自动翻到另一侧，保证看全 */
+  const vw=window.innerWidth||1200, vh=window.innerHeight||800;
+  const w=p.offsetWidth||300, ht=p.offsetHeight||260;
+  if(p._drag){
+    p.style.left=Math.max(4,Math.min(p._drag.x,vw-Math.min(w,60)))+"px";
+    p.style.top=Math.max(4,Math.min(p._drag.y,vh-Math.min(ht,60)))+"px";
+  }else{
+    let x=p._x+14, y=p._y+12;
+    if(x+w>vw-8) x=Math.max(8, p._x-w-14);
+    if(y+ht>vh-8) y=Math.max(8, p._y-ht-12);
+    p.style.left=Math.max(8,Math.min(x,vw-w-8))+"px";
+    p.style.top=Math.max(8,Math.min(y,vh-ht-8))+"px";
+  }
   const bm=document.getElementById("vpMark");
   if(bm) bm.onclick=()=>toggleUnknown(hit.word);
   const bc=document.getElementById("vpClose");
@@ -3809,7 +3908,7 @@ function init(){
     $("#headMeta").textContent = "未检测到题库";
     $("#srcNote").textContent = "请将 bank.js 与本文件放同一目录，或在设置中导入题库。";
     renderStat(0); renderFilters(); bindSetup(); renderRight(); renderRecords();
-    bindAIFloat(); bindQuickRead();   // 没题库时悬浮窗仍要能开（可问一般问题）
+    bindAIFloat(); bindQuickRead(); bindReadWin();   // 没题库时悬浮窗仍要能开（可问一般问题）
     return;
   }
   $("#headMeta").textContent = `${BANK.meta.title} · 共 ${BANK.questions.length} 题`;
@@ -3824,6 +3923,7 @@ function init(){
   autoResumeIfInterrupted();   // 刷新后直接回到上次那一篇（主动退出/已交卷的不打扰）
   bindAIFloat();               // AI 助手悬浮窗（拖动 / 缩放 / 上下文计量）
   bindQuickRead();             // 快速阅读：点词标注原文（点击委托，绑一次）
+  bindReadWin();               // 阅读小窗：固定显示题目与选项
 }
 
 /* ---- 上次进度提示条 ---- */
@@ -4871,6 +4971,7 @@ function renderGroup(){
   redrawCanvas();
   if(penOn) resizeCanvas();
   saveSession();
+  try{ if(settings&&settings.showReadWin) rwRender(); }catch(e){}
 }
 
 /* 翻篇后回到这一篇的第一题：否则页面停在原来那份长原文的中段/底部，看不到新篇的题 */
@@ -4971,6 +5072,7 @@ function renderRight(){
   renderProg();
   renderQGrid();
   renderMarks();
+  try{ if(settings&&settings.showReadWin) rwRender(); }catch(e){}
 }
 /* 题号网格两种视图：
    cur = 当前练习范围（本次试卷 / 错题 / 全部）的卷面题号，默认；
@@ -6109,6 +6211,162 @@ function bindQuickRead(){
   });
 }
 
+/* ===================== 通用浮窗：八向缩放 / 越界拖动 / 边缘回拉 =====================
+   窗口可被拖到屏幕外（不被 clamp），此时在屏幕边缘露出半个把手，点一下拉回可视区。 */
+function winApplyLayout(st, el, minW, minH){
+  if(!el) return;
+  minW=minW||240; minH=minH||160;
+  st.w=Math.max(minW, st.w||360); st.h=Math.max(minH, st.h||460);
+  el.style.width=st.w+"px"; el.style.height=st.h+"px";
+  el.style.left=st.x+"px"; el.style.top=st.y+"px";
+}
+/* 判断窗口有多少在视口内；完全出去就显示回拉把手 */
+function winUpdateRecall(st, el, recall, onReset){
+  if(!recall) return;
+  const vw=window.innerWidth||1200, vh=window.innerHeight||800;
+  const visX = st.x < vw-30 && st.x+st.w > 30;
+  const visY = st.y < vh-30 && st.y+st.h > 30;
+  const outside=!visX || !visY;
+  recall.classList.toggle("on", !!outside);
+  if(!outside){ recall.className="win-recall"; return; }
+  /* 先判左右：从左边出去→把手贴左边缘；右边出去→贴右边缘；否则上下 */
+  let cls="on";
+  if(st.x+st.w<=30) cls+=" left";
+  else if(st.x>=vw-30) cls+=" right";
+  else if(st.y+st.h<=30) cls+=" bottom";
+  else cls+=" top";
+  recall.className="win-recall "+cls;
+  recall.onclick=()=>{
+    st.x=Math.max(8,Math.min(st.x,vw-st.w-8));
+    st.y=Math.max(8,Math.min(st.y,vh-st.h-8));
+    winApplyLayout(st,el); winUpdateRecall(st,el,recall,onReset);
+    try{ window.localStorage && onReset && onReset(); }catch(e){}
+  };
+}
+/* 绑拖动（标题栏）与八向缩放；st.x/st.y/st.w/st.h 会被原地修改 */
+function winBindDragResize(el, head, st, recall, opts){
+  const o=opts||{}, minW=o.minW||240, minH=o.minH||160, onSave=o.onSave;
+  if(head && !head._winBound){
+    head._winBound=true;
+    head.addEventListener("pointerdown", ev=>{
+      if(ev.target && ev.target.tagName==="BUTTON") return;
+      const sx=ev.clientX, sy=ev.clientY, ox=st.x, oy=st.y;
+      try{ head.setPointerCapture(ev.pointerId); }catch(_){}
+      const move=e=>{
+        st.x=ox+(e.clientX-sx); st.y=oy+(e.clientY-sy);   // 不夹：允许拖出屏幕
+        winApplyLayout(st,el,minW,minH);
+        winUpdateRecall(st,el,recall,onSave);
+      };
+      const up=()=>{
+        head.removeEventListener("pointermove",move); head.removeEventListener("pointerup",up);
+        if(onSave) onSave();
+      };
+      head.addEventListener("pointermove",move); head.addEventListener("pointerup",up);
+    });
+  }
+  if(el && !el._winResizeBound){
+    el._winResizeBound=true;
+    el.querySelectorAll(".win-handle").forEach(h=>{
+      h.addEventListener("pointerdown", ev=>{
+        const dir=h.getAttribute("data-dir"), sx=ev.clientX, sy=ev.clientY;
+        const ox=st.x, oy=st.y, ow=st.w, oh=st.h;
+        try{ h.setPointerCapture(ev.pointerId); }catch(_){}
+        const move=e=>{
+          const dx=e.clientX-sx, dy=e.clientY-sy;
+          if(dir.indexOf("e")>=0) st.w=Math.max(minW, ow+dx);
+          if(dir.indexOf("s")>=0) st.h=Math.max(minH, oh+dy);
+          if(dir.indexOf("w")>=0){ st.w=Math.max(minW, ow-dx); st.x=ox+dx; }
+          if(dir.indexOf("n")>=0){ st.h=Math.max(minH, oh-dy); st.y=oy+dy; }
+          winApplyLayout(st,el,minW,minH);
+          winUpdateRecall(st,el,recall,onSave);
+        };
+        const up=()=>{
+          h.removeEventListener("pointermove",move); h.removeEventListener("pointerup",up);
+          if(onSave) onSave();
+        };
+        h.addEventListener("pointermove",move); h.addEventListener("pointerup",up);
+      });
+    });
+  }
+}
+
+/* ===================== 阅读小窗 =====================
+   独立浮窗显示当前题的题目+选项，避免读原文时来回滚动。
+   位置尺寸存 settings.readWin；拖动/缩放/越界回拉复用通用工具。 */
+let rwState = {x:0, y:0, w:340, h:260, qid:null};
+let rwLoaded = false;
+function rwLoad(){
+  if(rwLoaded) return; rwLoaded=true;
+  try{
+    const o=JSON.parse((settings&&settings.readWin)||"{}");
+    if(o&&typeof o==="object") rwState=Object.assign(rwState,o);
+  }catch(e){}
+  if(!rwState.w||!rwState.h){
+    const vw=window.innerWidth||1200, vh=window.innerHeight||800;
+    rwState.w=340; rwState.h=260; rwState.x=vw-360; rwState.y=Math.max(70,vh-330);
+  }
+}
+function rwSave(){ try{ settings.readWin=Object.assign({},rwState); saveSettings(); }catch(e){} }
+function rwEl(id){ return document.getElementById(id); }
+function RWApply(){
+  const el=rwEl("readWin"); if(!el) return;
+  winApplyLayout(rwState,el,240,160);
+  winUpdateRecall(rwState,el,rwEl("readRecall"),rwSave);
+}
+function rwCurrentQ(){
+  const g=groups[gIdx]; if(!g||!(g.qs||[]).length) return null;
+  let q=g.qs.find(x=>x.id===rwState.qid);
+  if(!q){ q=g.qs.find(x=>answers[x.id]===undefined) || g.qs[0]; rwState.qid=q&&q.id; }
+  return q||null;
+}
+function rwRender(){
+  const q=rwCurrentQ(), body=rwEl("readWinBody"), title=rwEl("readWinTitle");
+  if(!body) return;
+  if(!q){ if(title) title.textContent="当前题"; body.innerHTML='<div class="rw-empty">未开始答题</div>'; return; }
+  if(title) title.textContent="第 "+(qNo(q)||"")+" 题 · 共 "+(groups[gIdx].qs||[]).length+" 题";
+  body.innerHTML="";
+  const st=document.createElement("div"); st.className="rw-stem";
+  st.textContent=String(q.stem||"（听力题，题干在音频中）").replace(/⟦\/?i⟧/g,"");
+  body.appendChild(st);
+  (q.options||[]).forEach((o,i)=>{
+    const d=document.createElement("div"); d.className="rw-opt";
+    const a=answers[q.id];
+    const val=Array.isArray(a)?a:(a!=null?[a]:[]);
+    if(val.includes(optKey(o))) d.classList.add("sel");
+    d.textContent=String(optText(o)||"").replace(/⟦\/?i⟧/g,"");
+    body.appendChild(d);
+  });
+  RWApply();
+}
+function rwSetVisible(on){
+  const el=rwEl("readWin"); if(!el) return;
+  el.classList.toggle("hidden",!on);
+  const rc=rwEl("readRecall"); if(rc&&!on) rc.classList.remove("on");
+  if(on){ rwLoad(); rwRender(); }
+}
+function bindReadWin(){
+  rwLoad();
+  winBindDragResize(rwEl("readWin"),rwEl("readWinHead"),rwState,rwEl("readRecall"),
+                    {minW:240,minH:160,onSave:rwSave});
+  const prev=rwEl("readWinPrev"), next=rwEl("readWinNext"), close=rwEl("readWinClose");
+  if(prev) prev.onclick=()=>rwStep(-1);
+  if(next) next.onclick=()=>rwStep(1);
+  if(close) close.onclick=()=>{
+    if(settings) settings.showReadWin=false;
+    saveSettings(); rwSetVisible(false);
+    const cb=rwEl("setReadWin"); if(cb) cb.checked=false;
+  };
+  rwSetVisible(!!(settings&&settings.showReadWin));
+}
+function rwStep(dir){
+  const g=groups[gIdx]; if(!g||!(g.qs||[]).length) return;
+  const qs=g.qs;
+  let i=qs.findIndex(x=>x.id===rwState.qid);
+  if(i<0) i=0; else i=Math.max(0,Math.min(qs.length-1,i+dir));
+  rwState.qid=qs[i].id; rwSave(); rwRender();
+  const el=rwEl("readWin"); if(el&&el.scrollIntoView) {}
+}
+
 /* ===================== AI 助手悬浮窗 =====================
    复用 AI 批改的接口配置（aiBase / aiModel / aiGetKey / aiChatStream），
    但对话上下文独立保存，不写进进度备份。 */
@@ -6117,7 +6375,7 @@ const AI_CTX_LIMIT  = 960000;               // 上下文预算（字符≈token 
 const AI_CTX_WARN   = 0.75;                 // 超过 75% 提示压缩
 const AI_CTX_HARD   = 0.92;                 // 超过 92% 拒绝继续发送
 let aiFloatState = { open:false, x:0, y:0, w:360, h:460, attachQ:true, attachPassage:true,
-                     attachQIds:null, ctx:[] };   // attachQIds: 本节要附的题号数组；null=默认当前题
+                     attachAns:true, attachQIds:null, ctx:[] };  // attachQIds: 本节要附的题号数组；null=默认当前题
 let aiFloatBusy = false, aiAbort = null;
 
 function aiLoadFloat(){
@@ -6165,6 +6423,7 @@ function aiFloatOpen(on){
   aiFloatState.open=!!on;
   const p=aiFloatEl("aiFloat");
   if(p) p.classList.toggle("hidden", !aiFloatState.open);
+  const rc=aiFloatEl("aiRecall"); if(rc && !aiFloatState.open) rc.classList.remove("on");
   applyAiFabVisible();          // 按钮显隐统一由设置 + 面板状态决定
   if(on) aiApplyFloatLayout();
   aiSaveFloat();
@@ -6192,13 +6451,14 @@ function applyAiFabPos(){
 }
 function aiApplyFloatLayout(){
   const p=aiFloatEl("aiFloat"); if(!p) return;
-  const vw=window.innerWidth||1200, vh=window.innerHeight||800;
-  aiFloatState.w=Math.max(280,Math.min(vw-20,aiFloatState.w||360));
-  aiFloatState.h=Math.max(220,Math.min(vh-40,aiFloatState.h||460));
-  aiFloatState.x=Math.max(4,Math.min(vw-aiFloatState.w-4,aiFloatState.x||vw-aiFloatState.w-16));
-  aiFloatState.y=Math.max(4,Math.min(vh-aiFloatState.h-4,aiFloatState.y||vh-aiFloatState.h-70));
-  p.style.width=aiFloatState.w+"px"; p.style.height=aiFloatState.h+"px";
-  p.style.left=aiFloatState.x+"px"; p.style.top=aiFloatState.y+"px";
+  if(!aiFloatState.w || !aiFloatState.h || !aiFloatState.x || !aiFloatState.y){
+    const vw=window.innerWidth||1200, vh=window.innerHeight||800;
+    aiFloatState.w=aiFloatState.w||360; aiFloatState.h=aiFloatState.h||460;
+    aiFloatState.x=aiFloatState.x||vw-aiFloatState.w-16;
+    aiFloatState.y=aiFloatState.y||vh-aiFloatState.h-70;
+  }
+  winApplyLayout(aiFloatState,p,280,220);
+  winUpdateRecall(aiFloatState,p,aiFloatEl("aiRecall"),aiSaveFloat);
 }
 /* 当前题 + 同篇原文，按预算截断 */
 /* 本节里实际要附的题目：默认当前题；选题器里勾了就用勾中的（按本节顺序） */
@@ -6214,7 +6474,7 @@ function aiSelectedQuestions(){
   return qs.filter(q=>set.has(String(qNo(q)||q.id)));
 }
 /* 按勾选组装上下文：附题目 / 附原文互相独立，都不勾就返回空串 */
-function aiCurrentContext(withQ, withPassage){
+function aiCurrentContext(withQ, withPassage, withAns){
   const g=groups[gIdx];
   if(!g) return "";
   const pick=(s,n)=>String(s||"").replace(/⟦\/?i⟧/g,"").slice(0,n);
@@ -6230,6 +6490,10 @@ function aiCurrentContext(withQ, withPassage){
       });
       const a=answers[q.id];
       if(a!==undefined && a!==null && a!=="") s+="\n【我的作答】"+pick(Array.isArray(a)?a.join(","):a,200);
+      if(withAns){
+        if(q.answer) s+="\n【标准答案】"+pick(Array.isArray(q.answer)?q.answer.join(","):q.answer,80);
+        if(q.analysis) s+="\n【解析】"+pick(plainText(q.analysis),1000);
+      }
       return s;
     });
     if(block.length) out+=block.join("\n\n");
@@ -6304,11 +6568,13 @@ async function aiFloatSend(){
   if(used/AI_CTX_LIMIT>=AI_CTX_HARD){ aiAddMsg("bot","上下文已接近上限，请先点「压缩上下文」再继续提问。",true); return; }
   const withQ=!!(aiFloatEl("aiAttachQ")&&aiFloatEl("aiAttachQ").checked);
   const withP=!!(aiFloatEl("aiAttachPassage")&&aiFloatEl("aiAttachPassage").checked);
-  const context=aiCurrentContext(withQ,withP);
+  const withA=!!(aiFloatEl("aiAttachAns")&&aiFloatEl("aiAttachAns").checked);
+  const context=aiCurrentContext(withQ,withP,withA);
   let userText=q;
   if(context){
-    const tag=withQ&&withP ? "题目与原文" : (withQ ? "题目" : "原文");
-    userText="以下是"+tag+"：\n"+context+"\n\n我的问题：\n"+q;
+    const parts=[]; if(withQ) parts.push("题目"); if(withA&&withQ) parts.push("答案与解析");
+    if(withP) parts.push("原文");
+    userText="以下是"+parts.join("、")+"：\n"+context+"\n\n我的问题：\n"+q;
   }
   aiFloatState.ctx.push({role:"user",content:userText});
   aiFloatState.ctx.push({role:"assistant",content:""});
@@ -6325,7 +6591,7 @@ async function aiFloatSend(){
   let full="";
   try{
     const payload={ model:aiModel(), stream:true, temperature:0.3,
-      messages:[{role:"system",content:"你是英语阅读题辅导老师。用中文简明讲解，引用原文证据；不确定就说明。"},
+      messages:[{role:"system",content:"你是英语阅读题辅导老师。用中文简明讲解，引用原文证据；不确定就说明。若题目中附了【标准答案】和【解析】，须以官方答案为准，并解释其它选项为何不选（如「过度推断」「无中生有」）；若你认为官方答案有争议，先讲官方口径，再说明你的看法与分歧点。"},
                 ...aiFloatState.ctx.slice(0,-1).filter(m=>m.content)] };
     if(typeof AbortController==="function"){ aiAbort=new AbortController(); }
     const r=await aiChatStream(payload, piece=>{
@@ -6401,13 +6667,15 @@ function bindAIFloat(){
   const compress=aiFloatEl("aiCompressBtn"); if(compress) compress.onclick=aiCompressContext;
   const inp=aiFloatEl("aiInput");
   if(inp) inp.onkeydown=ev=>{ if(ev && ev.key==="Enter" && (ev.ctrlKey||ev.metaKey)){ ev.preventDefault(); aiFloatSend(); } };
-  const att=aiFloatEl("aiAttachQ"), attP=aiFloatEl("aiAttachPassage");
+  const att=aiFloatEl("aiAttachQ"), attP=aiFloatEl("aiAttachPassage"), attA=aiFloatEl("aiAttachAns");
   // 兼容旧版单一 attach：旧数据里 attach=false 表示两个都不附
   if(aiFloatState.attach===false){ aiFloatState.attachQ=false; aiFloatState.attachPassage=false; delete aiFloatState.attach; }
   if(att){ att.checked=aiFloatState.attachQ!==false;
     att.onchange=()=>{ aiFloatState.attachQ=att.checked; aiSaveFloat(); }; }
   if(attP){ attP.checked=aiFloatState.attachPassage!==false;
     attP.onchange=()=>{ aiFloatState.attachPassage=attP.checked; aiSaveFloat(); }; }
+  if(attA){ attA.checked=aiFloatState.attachAns!==false;
+    attA.onchange=()=>{ aiFloatState.attachAns=attA.checked; aiSaveFloat(); }; }
   /* 选题器 */
   const pickBtn=aiFloatEl("aiPickQ");
   if(pickBtn) pickBtn.onclick=()=>aiToggleQPicker();
@@ -6426,26 +6694,9 @@ function bindAIFloat(){
   if(qDone) qDone.onclick=()=>aiToggleQPicker(false);
   aiUpdatePickCount();
 
-  /* 拖动标题栏 */
-  const head=aiFloatEl("aiFloatHead");
-  if(head) head.addEventListener("pointerdown", ev=>{
-    if(ev.target && ev.target.tagName==="BUTTON") return;
-    const p=aiFloatEl("aiFloat"); if(!p) return;
-    const sx=ev.clientX, sy=ev.clientY, ox=aiFloatState.x, oy=aiFloatState.y;
-    try{ head.setPointerCapture(ev.pointerId); }catch(_){}
-    const move=e=>{ aiFloatState.x=ox+(e.clientX-sx); aiFloatState.y=oy+(e.clientY-sy); aiApplyFloatLayout(); };
-    const up=()=>{ head.removeEventListener("pointermove",move); head.removeEventListener("pointerup",up); aiSaveFloat(); };
-    head.addEventListener("pointermove",move); head.addEventListener("pointerup",up);
-  });
-  /* 右下角缩放 */
-  const rz=aiFloatEl("aiResize");
-  if(rz) rz.addEventListener("pointerdown", ev=>{
-    const sx=ev.clientX, sy=ev.clientY, ow=aiFloatState.w, oh=aiFloatState.h;
-    try{ rz.setPointerCapture(ev.pointerId); }catch(_){}
-    const move=e=>{ aiFloatState.w=ow+(e.clientX-sx); aiFloatState.h=oh+(e.clientY-sy); aiApplyFloatLayout(); };
-    const up=()=>{ rz.removeEventListener("pointermove",move); rz.removeEventListener("pointerup",up); aiSaveFloat(); };
-    rz.addEventListener("pointermove",move); rz.addEventListener("pointerup",up);
-  });
+  /* 拖动 + 八向缩放 + 越界回拉（通用工具） */
+  winBindDragResize(aiFloatEl("aiFloat"), aiFloatEl("aiFloatHead"), aiFloatState,
+                    aiFloatEl("aiRecall"), {minW:280,minH:220,onSave:aiSaveFloat});
 
   aiLoadFloat();
   aiApplyFloatLayout();
