@@ -535,16 +535,22 @@
   @keyframes kbPulse{0%,100%{opacity:1}50%{opacity:.55}}
   /* ---- 阅读小窗 ---- */
   .read-win{position:fixed;z-index:192;background:#fff;border:1px solid var(--line);border-radius:11px;
-    box-shadow:0 8px 28px rgba(0,0,0,.20);display:flex;flex-direction:column;overflow:hidden;font-size:13px}
+    box-shadow:0 8px 28px rgba(0,0,0,.20);display:flex;flex-direction:column;overflow:hidden;
+    font-size:var(--rw-fs,13px)}
   .read-win.hidden{display:none}
   .read-win-head{display:flex;align-items:center;gap:5px;padding:6px 9px;background:var(--chip);
-    border-bottom:1px solid var(--line);cursor:move;user-select:none;touch-action:none}
-  .read-win-head b{flex:1;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .read-win-head button{border:none;background:none;cursor:pointer;font-size:15px;color:var(--sub);padding:1px 5px}
+    border-bottom:1px solid var(--line);cursor:move;user-select:none;touch-action:none;
+    flex:0 0 auto;font-size:max(12px,calc(var(--rw-fs,13px) * .92))}
+  .read-win-head b{flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .read-win-head button{border:none;background:none;cursor:pointer;font-size:max(15px,calc(var(--rw-fs,13px) * 1.15));
+    color:var(--sub);padding:1px 5px}
   .read-win-head button:hover{color:var(--brand)}
-  .read-win-body{flex:1;overflow:auto;padding:9px 11px;min-height:0;line-height:1.6}
-  .read-win-body .rw-stem{font-weight:600;margin:0 0 8px;word-break:break-word}
-  .read-win-body .rw-opt{display:block;width:100%;text-align:left;padding:5px 8px;margin:3px 0;
+  .read-win-body{flex:1;overflow:auto;padding:calc(var(--rw-fs,13px) * .7) calc(var(--rw-fs,13px) * .85);
+    min-height:0;line-height:1.6}
+  .read-win-body .rw-stem{font-weight:600;margin:0 0 calc(var(--rw-fs,13px) * .6);word-break:break-word}
+  .read-win-body .rw-opt{display:block;width:100%;text-align:left;
+    padding:calc(var(--rw-fs,13px) * .42) calc(var(--rw-fs,13px) * .6);
+    margin:calc(var(--rw-fs,13px) * .25) 0;
     border:1px solid var(--line);border-radius:6px;word-break:break-word;background:#fff;
     color:var(--text);font:inherit;line-height:1.5;cursor:pointer}
   .read-win-body .rw-opt:hover{border-color:var(--brand);background:var(--chip)}
@@ -6265,7 +6271,7 @@ function winUpdateRecall(st, el, recall, onReset){
 }
 /* 绑拖动（标题栏）与八向缩放；st.x/st.y/st.w/st.h 会被原地修改 */
 function winBindDragResize(el, head, st, recall, opts){
-  const o=opts||{}, minW=o.minW||240, minH=o.minH||160, onSave=o.onSave;
+  const o=opts||{}, minW=o.minW||240, minH=o.minH||160, onSave=o.onSave, onLayout=o.onLayout;
   if(head && !head._winBound){
     head._winBound=true;
     head.addEventListener("pointerdown", ev=>{
@@ -6276,6 +6282,7 @@ function winBindDragResize(el, head, st, recall, opts){
         st.x=ox+(e.clientX-sx); st.y=oy+(e.clientY-sy);   // 不夹：允许拖出屏幕
         winApplyLayout(st,el,minW,minH);
         winUpdateRecall(st,el,recall,onSave);
+        if(onLayout) onLayout();
       };
       const up=()=>{
         head.removeEventListener("pointermove",move); head.removeEventListener("pointerup",up);
@@ -6299,6 +6306,7 @@ function winBindDragResize(el, head, st, recall, opts){
           if(dir.indexOf("n")>=0){ st.h=Math.max(minH, oh-dy); st.y=oy+dy; }
           winApplyLayout(st,el,minW,minH);
           winUpdateRecall(st,el,recall,onSave);
+          if(onLayout) onLayout();
         };
         const up=()=>{
           h.removeEventListener("pointermove",move); h.removeEventListener("pointerup",up);
@@ -6331,6 +6339,12 @@ function rwEl(id){ return document.getElementById(id); }
 function RWApply(){
   const el=rwEl("readWin"); if(!el) return;
   winApplyLayout(rwState,el,240,160);
+  /* 字号随窗口尺寸走：以高度为主（窗口越高字越大，内容铺满不留白），
+     宽度做辅助限制（太窄的字号不能撑破布局）。范围 13–28px。 */
+  const fs=Math.max(13, Math.min(28,
+    Math.min(rwState.h/16, rwState.w/18)
+  ));
+  el.style.setProperty("--rw-fs", fs.toFixed(1)+"px");
   winUpdateRecall(rwState,el,rwEl("readRecall"),rwSave);
 }
 function rwCurrentQ(){
@@ -6385,7 +6399,7 @@ function rwSetVisible(on){
 function bindReadWin(){
   rwLoad();
   winBindDragResize(rwEl("readWin"),rwEl("readWinHead"),rwState,rwEl("readRecall"),
-                    {minW:240,minH:160,onSave:rwSave});
+                    {minW:240,minH:160,onSave:rwSave,onLayout:RWApply});
   const prev=rwEl("readWinPrev"), next=rwEl("readWinNext"), close=rwEl("readWinClose");
   if(prev) prev.onclick=()=>rwStep(-1);
   if(next) next.onclick=()=>rwStep(1);
