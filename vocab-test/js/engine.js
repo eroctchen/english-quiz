@@ -208,9 +208,11 @@ const VocabEngine = (function () {
    * 用户对「见过但说不清意思」的词，在正向题里可能靠排除蒙对，
    * 在反选题里则必须真的想起这个词。代价是更难，故给一点难度补偿。
    */
-  function buildQuestion(level, usedWords, usedDefs, rng, mode, forceDiscrim, reverse, exclude) {
-    const entry = pickEntry(level, usedWords, exclude, rng);
+  function buildQuestion(level, usedWords, usedDefs, rng, mode, forceDiscrim, reverse, exclude, fixedEntry) {
+    // fixedEntry：专项测试（生词本）指定的词；不传则按难度层级自动抽词
+    const entry = fixedEntry || pickEntry(level, usedWords, exclude, rng);
     usedWords.add(entry.word);
+    if (fixedEntry) level = entry.level || level;   // 专项用词条自身层级
 
     const hasForm = INDEX.formOf.has(entry.word);
     const hasSyn = INDEX.synOf.has(entry.word);

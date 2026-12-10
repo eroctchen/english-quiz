@@ -89,11 +89,12 @@
   /* ---------- 状态 ---------- */
   let S = null;
 
-  function newState(mode, total, startLevel) {
+  function newState(mode, total, startLevel, drillWords) {
     const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
     return {
       mode,               // 'recall' | 'choice'
       total,
+      drillWords: drillWords || null,   // 生词专项：只测这些词（null=正常测试）
       startLevel,         // 起始层级（1=最低）
       rng: E.mulberry32(seed),
       usedWords: new Set(),
@@ -199,8 +200,16 @@
     // 反选题比例：约 18%，仅四选一模式适用（认识/不认识模式无选项可反选）
     const canReverse = S.mode === "choice";
     const reverse = canReverse && S.items.length >= 3 && (S.items.length + S.reverseCount) % 6 === 0;
+    // 生词专项：按词表顺序出题，不做自适应；词表用完则结束
+    let fixed = null;
+    if (S.drillWords && S.drillWords.length) {
+      const remain = S.drillWords.filter(w => !S.usedWords.has(w));
+      if (!remain.length) { finish(); return; }
+      fixed = E.INDEX.byWord.get(remain[0]) || null;
+      if (!fixed) { S.usedWords.add(remain[0]); S.index--; nextQuestion(); return; }
+    }
     S.current = E.buildQuestion(pick.level, S.usedWords, S.usedDefs, S.rng, S.mode, false, reverse,
-      S.respectProfile ? S.excludeSet : null);
+      S.respectProfile ? S.excludeSet : null, fixed);
     if (reverse) S.reverseCount++;
     S.answered = false;
     S.questionStart = Date.now();
@@ -211,7 +220,9 @@
     const q = S.current;
     const info = E.levelInfo(q.level);
     els.progressBar.style.width = (S.index / S.total * 100) + "%";
-    els.progressText.textContent = "第 " + S.index + " / " + S.total + " 题";
+    els.progressText.textContent = S.isDrill
+      ? ("生词专项 " + S.index + " / " + S.total)
+      : ("第 " + S.index + " / " + S.total + " 题");
     els.levelTag.textContent = "Level " + q.level;
     els.levelHint.textContent = info.label + " · 词位 " + info.range[0].toLocaleString("en-US") + "–" + info.range[1].toLocaleString("en-US");
     els.discrimTag.style.display = q.isDiscrim ? "inline-block" : "none";
@@ -451,6 +462,9 @@
     const correct = S.items.filter((i) => i.known === 1).length;
     const accuracy = S.items.length ? Math.round(correct / S.items.length * 100) : 0;
     const discrim = S.answers.filter((a) => a.isDiscrim).length;
+    // 生词专项：改写结果页顶部文案（词汇量估计对几道题的专项没有意义）
+    const eyebrow = $("#res-eyebrow");
+    if (eyebrow) eyebrow.textContent = S.isDrill ? "生词专项 · 本次掌握情况" : "你的估算词汇量";
 
     els.resVocab.textContent = est.vocab.toLocaleString("en-US");
     els.resCi.textContent = "95% 置信区间 " + est.ciLow.toLocaleString("en-US") + " – " + est.ciHigh.toLocaleString("en-US") + " 词" +
@@ -1036,6 +1050,22 @@
     updateEstimate();
   }));
 
+  /* 生词专项：直接进入测试，题数=词数，不套用偏好设置的题数 */
+  function startDrill(words, skipped) {
+    const autoJump = els.optAutoJump ? els.optAutoJump.checked : true;
+    S = newState("choice", words.length, 1, words.slice());
+    S.autoJump = autoJump;
+    S.isDrill = true;
+    S.skippedWords = skipped || 0;
+    S.startTime = Date.now();
+    startTimer();
+    show("quiz");
+    nextQuestion();
+    if (S.skippedWords && els.progressText) {
+      els.progressText.textContent += "（" + S.skippedWords + " 个词不在词库，已跳过）";
+    }
+  }
+
   els.btnStart.addEventListener("click", () => {
     const mode = currentMode(), total = currentCount(), start = currentStart();
     const autoJump = els.optAutoJump ? els.optAutoJump.checked : true;
@@ -1099,6 +1129,19 @@
       const totalEl = $("#stat-total");
       if (totalEl && E && E.INDEX && E.INDEX.byWord) {
         totalEl.textContent = E.INDEX.byWord.size.toLocaleString("en-US");
+      }
+    } catch (e) {}
+    // 生词专项：?drill=word1,word2 —— 自动开始，只测这些词
+    try {
+      const drillRaw = new URLSearchParams(location.search).get("drill");
+      if (drillRaw) {
+        const words = drillRaw.split(",").map(w => decodeURIComponent(w).trim().toLowerCase()).filter(Boolean);
+        const valid = words.filter(w => E.INDEX.byWord.has(w));
+        if (valid.length) {
+          const skipped = words.length - valid.length;
+          startDrill(valid, skipped);
+          return;
+        }
       }
     } catch (e) {}
     const p = loadPrefs();

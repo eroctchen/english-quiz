@@ -107,6 +107,32 @@
   .filter-btn:hover{border-color:var(--brand);color:var(--brand)}
   .filter-btn.active{background:var(--brand);border-color:var(--brand);color:#fff}
   .filter-btn small{opacity:.7}
+  /* ---- 侧栏入口打开的聚焦视图（覆盖层） ---- */
+  .hub-mask{position:fixed;inset:0;background:rgba(31,41,51,.45);z-index:280;display:flex;
+    align-items:center;justify-content:center;padding:18px}
+  .hub-mask.hidden{display:none}
+  .hub{width:min(860px,100%);max-height:90vh;display:flex;flex-direction:column;background:#fff;
+    border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.28);overflow:hidden}
+  .hub-head{display:flex;align-items:center;gap:10px;padding:13px 18px;background:var(--chip);
+    border-bottom:1px solid var(--line);flex:0 0 auto}
+  .hub-head h2{margin:0;font-size:17px;flex:1}
+  .hub-head .hub-sub{font-size:12px;color:var(--sub)}
+  .hub-head button{border:none;background:none;cursor:pointer;font-size:20px;color:var(--sub);padding:2px 8px}
+  .hub-head button:hover{color:var(--brand)}
+  .hub-body{flex:1;overflow:auto;padding:16px 18px}
+  .hub-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .hub-bar .btn{min-height:auto}
+  .hub-item{border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin:0 0 8px;line-height:1.6}
+  .hub-item .hi-title{font-weight:600;margin-bottom:4px}
+  .hub-item .hi-meta{font-size:12px;color:var(--sub);margin-top:4px}
+  .hub-item .hi-foot{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .hub-item .hi-stem{font-size:13px;color:var(--text)}
+  .hub-word{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:9px;
+    padding:9px 11px;margin:0 0 7px}
+  .hub-word b{font-size:15px;color:var(--brand);min-width:90px}
+  .hub-word .hw-def{flex:1;font-size:13px;color:var(--sub)}
+  .hub-empty{padding:30px;text-align:center;color:var(--sub)}
+  .hub-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
   .btn{border:none;background:var(--brand);color:#fff;padding:9px 16px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600}
   .btn:hover{background:var(--brand-d)}
@@ -699,14 +725,16 @@
     <div id="yearFilters"></div>
     <div id="scopeCrumb" class="note"></div>
     <hr>
-    <button class="filter-btn" id="wrongModeBtn">⚠️ 错题本 <small id="wrongCount">(0)</small></button>
+    <button class="filter-btn" id="wrongViewBtn">⚠️ 错题本 <small id="wrongCount">(0)</small> ↗</button>
     <button class="filter-btn" id="clearWrongBtn" style="color:var(--err)">🗑 清空错题本</button>
-    <button class="filter-btn" id="allModeBtn">📚 全部题目</button>
-    <details class="vocab-tab" id="vocabBox">
-      <summary class="filter-btn">🚫 生词本 <small id="unknownCount">(0)</small></summary>
-      <div id="unknownList" class="vocab-list"><div class="note">右键选中做题区里的单词，可标记「不会」。</div></div>
-      <button class="btn ghost mini" id="clearUnknownBtn" style="width:100%;margin-top:6px">清空生词本</button>
-    </details>
+    <button class="filter-btn" id="allViewBtn">📚 全部题目 ↗</button>
+    <button class="filter-btn" id="vocabViewBtn">🚫 生词本 <small id="unknownCount">(0)</small> ↗</button>
+    <!-- 原筛选按钮（保留供内部逻辑 / 测试引用，不在侧栏显示） -->
+    <div style="display:none" aria-hidden="true">
+      <button id="wrongModeBtn"></button><button id="allModeBtn"></button>
+      <details id="vocabBox"><summary></summary><div id="unknownList" class="vocab-list"></div>
+      <button id="clearUnknownBtn"></button></details>
+    </div>
     <hr>
     <button class="btn ghost" id="sideOpenSettings" style="width:100%">⚙ 备份与题库导入</button>
     <div class="note" id="srcNote"></div>
@@ -1187,6 +1215,18 @@
   <div class="win-handle sw" data-dir="sw"></div><div class="win-handle se" data-dir="se"></div>
 </section>
 <button class="win-recall" id="aiRecall" title="AI 助手窗口在屏幕外，点此拉回">↩</button>
+
+<!-- 侧栏入口的聚焦视图：错题本 / 全部题目 / 生词本 -->
+<div id="hubMask" class="hub-mask hidden" role="dialog" aria-modal="true" aria-label="聚焦视图">
+  <div class="hub">
+    <div class="hub-head">
+      <h2 id="hubTitle">错题本</h2>
+      <span class="hub-sub" id="hubSub"></span>
+      <button id="hubClose" aria-label="关闭">×</button>
+    </div>
+    <div class="hub-body" id="hubBody"></div>
+  </div>
+</div>
 
 <!-- 阅读小窗：固定显示当前题与题干选项，读原文时不用回滚 -->
 <section id="readWin" class="read-win hidden" aria-label="阅读小窗">
@@ -3950,6 +3990,7 @@ function init(){
   autoResumeIfInterrupted();   // 刷新后直接回到上次那一篇（主动退出/已交卷的不打扰）
   bindAIFloat();               // AI 助手悬浮窗（拖动 / 缩放 / 上下文计量）
   bindQuickRead();             // 快速阅读：点词标注原文（点击委托，绑一次）
+  bindHub();                   // 侧栏聚焦视图：错题本 / 全部题目 / 生词本
   bindReadWin();               // 阅读小窗：固定显示题目与选项
 }
 
@@ -6242,6 +6283,153 @@ function bindQuickRead(){
     if(ev.preventDefault) ev.preventDefault();   // 别顺手把选项选中
     if(window.getSelection){ try{ window.getSelection().removeAllRanges(); }catch(e){} }
   });
+}
+
+/* ===================== 侧栏聚焦视图：错题本 / 全部题目 / 生词本 ===================== */
+let hubKind = null;
+function hubEl(id){ return document.getElementById(id); }
+function hubOpen(kind){
+  hubKind=kind;
+  const mask=hubEl("hubMask"); if(!mask) return;
+  mask.classList.remove("hidden");
+  renderHub();
+}
+function hubClose(){
+  hubKind=null;
+  const mask=hubEl("hubMask"); if(mask) mask.classList.add("hidden");
+}
+function hubFindQ(id){
+  return (typeof BANK!=="undefined" && BANK && BANK.questions) ? BANK.questions.find(q=>q.id===id) : null;
+}
+function renderHub(){
+  if(!hubKind) return;
+  const body=hubEl("hubBody"), title=hubEl("hubTitle"), sub=hubEl("hubSub");
+  if(!body) return;
+  body.innerHTML="";
+  if(hubKind==="wrong") renderHubWrong(body,title,sub);
+  else if(hubKind==="all") renderHubAll(body,title,sub);
+  else if(hubKind==="vocab") renderHubVocab(body,title,sub);
+}
+function hubGoQuestion(qid){
+  hubClose();
+  try{
+    if(typeof startQuiz==="function" && typeof BANK!=="undefined" && BANK){
+      const q=hubFindQ(qid);
+      if(q){
+        setMode && setMode("all");
+        curFilter={section:null,year:null,session:null,volume:null};
+        startQuiz([q],false);
+        if(typeof scrollQuizTop==="function") scrollQuizTop();
+        return;
+      }
+    }
+  }catch(e){}
+  toast("无法定位该题");
+}
+function renderHubWrong(body,title,sub){
+  if(title) title.textContent="⚠️ 错题本";
+  const ids=getWrong();
+  if(sub) sub.textContent=ids.length+" 题";
+  if(!ids.length){ body.innerHTML='<div class="hub-empty">错题本是空的。做错的题会自动收进来。</div>'; return; }
+  const bar=document.createElement("div"); bar.className="hub-bar";
+  const clear=document.createElement("button"); clear.className="btn ghost mini"; clear.textContent="🗑 清空错题本";
+  clear.onclick=()=>{ if(typeof clearWrong==="function"){ hubClose(); clearWrong(); } };
+  bar.appendChild(clear); body.appendChild(bar);
+  ids.forEach(id=>{
+    const q=hubFindQ(id); if(!q) return;
+    const d=document.createElement("div"); d.className="hub-item";
+    const t=document.createElement("div"); t.className="hi-title";
+    t.textContent="第 "+(qNo? qNo(q):"")+" 题 · "+(q.section||"")+(q.sub?" · "+q.sub:"");
+    const stem=document.createElement("div"); stem.className="hi-stem";
+    stem.textContent=String(q.stem||"").replace(/⟦\/?i⟧/g,"").slice(0,220);
+    const meta=document.createElement("div"); meta.className="hi-meta";
+    meta.textContent=(q.year||"")+" "+(q.session||"")+" "+(q.volume||"")+" · "+q.id;
+    const foot=document.createElement("div"); foot.className="hi-foot";
+    const go=document.createElement("button"); go.className="btn mini"; go.textContent="去练习这题 →";
+    go.onclick=()=>hubGoQuestion(id);
+    foot.appendChild(go);
+    d.appendChild(t); d.appendChild(stem); d.appendChild(meta); d.appendChild(foot);
+    body.appendChild(d);
+  });
+}
+function renderHubAll(body,title,sub){
+  if(title) title.textContent="📚 全部题目";
+  const qs=(typeof BANK!=="undefined" && BANK && BANK.questions) || [];
+  if(sub) sub.textContent=qs.length+" 题";
+  const bar=document.createElement("div"); bar.className="hub-bar";
+  const hint=document.createElement("span"); hint.className="hi-meta";
+  hint.textContent="按题型 / 年份筛选后回到答题页练习；这里可快速跳到任意一题。";
+  bar.appendChild(hint); body.appendChild(bar);
+  const input=document.createElement("input");
+  input.type="text"; input.placeholder="输入题号或题干关键词筛选…";
+  input.style.cssText="width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;margin-bottom:10px;font:inherit";
+  body.appendChild(input);
+  const list=document.createElement("div"); body.appendChild(list);
+  const draw=()=>{
+    const kw=String(input.value||"").trim().toLowerCase();
+    list.innerHTML="";
+    const show=qs.filter(q=>{
+      if(!kw) return false;
+      return String(q.id).toLowerCase().includes(kw) || String(q.stem||"").toLowerCase().includes(kw)
+        || String(qNo? qNo(q):"").includes(kw);
+    }).slice(0,80);
+    if(!show.length){ list.innerHTML='<div class="hub-empty">'+(kw?"没有匹配的题目":"输入关键词开始查找")+'</div>'; return; }
+    show.forEach(q=>{
+      const d=document.createElement("div"); d.className="hub-item";
+      const t=document.createElement("div"); t.className="hi-title";
+      t.textContent="第 "+(qNo? qNo(q):"")+" 题 · "+(q.section||"");
+      const s=document.createElement("div"); s.className="hi-stem";
+      s.textContent=String(q.stem||"").replace(/⟦\/?i⟧/g,"").slice(0,160);
+      const go=document.createElement("button"); go.className="btn mini"; go.textContent="去练习 →";
+      go.onclick=()=>hubGoQuestion(q.id);
+      d.appendChild(t); d.appendChild(s); d.appendChild(go); list.appendChild(d);
+    });
+  };
+  input.oninput=draw; draw();
+}
+function renderHubVocab(body,title,sub){
+  if(title) title.textContent="🚫 生词本";
+  const words=[...unknownSet].sort();
+  if(sub) sub.textContent=words.length+" 词";
+  if(!words.length){ body.innerHTML='<div class="hub-empty">生词本是空的。做题时右键单词标记「不会」，它会收进这里。</div>'; return; }
+  const tools=document.createElement("div"); tools.className="hub-tools";
+  const test=document.createElement("button"); test.className="btn mini";
+  test.textContent="🎯 只测这些词（"+words.length+"）";
+  test.onclick=()=>startVocabDrill(words);
+  const clear=document.createElement("button"); clear.className="btn ghost mini"; clear.textContent="🗑 清空生词本";
+  clear.onclick=()=>{
+    if(!confirm("清空生词本（共 "+words.length+" 个单词）？")) return;
+    unknownSet.clear(); saveUnknown(); renderUnknownList(); renderHub();
+    toast("生词本已清空");
+  };
+  tools.appendChild(test); tools.appendChild(clear); body.appendChild(tools);
+  words.forEach(w=>{
+    const hit=dictLookup(w), e=hit&&hit.entry;
+    const d=document.createElement("div"); d.className="hub-word";
+    const b=document.createElement("b"); b.textContent=w;
+    const def=document.createElement("span"); def.className="hw-def";
+    def.textContent=e ? (String(e[0]||"")+" "+String(e[1]||"（暂无释义）")) : "（词典未收录）";
+    const rm=document.createElement("button"); rm.className="btn ghost mini"; rm.textContent="移除";
+    rm.onclick=()=>{ unknownSet.delete(w); saveUnknown(); renderUnknownList(); renderHub(); };
+    d.appendChild(b); d.appendChild(def); d.appendChild(rm); body.appendChild(d);
+  });
+}
+/* 生词本 → vocab-test 专项测试：词表通过 URL 参数传给测试页（跨标签可靠） */
+function startVocabDrill(words){
+  const list=[...new Set((words||[]).map(w=>String(w||"").toLowerCase()).filter(Boolean))];
+  if(!list.length){ toast("生词本是空的，没有可测的词"); return; }
+  const url=new URL("vocab-test/index.html", location.href);
+  url.searchParams.set("drill", list.join(","));
+  window.open(url.toString(), "_blank");
+  toast("已在新标签页打开生词专项测试（"+list.length+" 词）");
+}
+function bindHub(){
+  const mask=hubEl("hubMask"); if(!mask) return;
+  const bind=(id,kind)=>{ const el=hubEl(id); if(el) el.onclick=()=>hubOpen(kind); };
+  bind("wrongViewBtn","wrong"); bind("allViewBtn","all"); bind("vocabViewBtn","vocab");
+  const close=hubEl("hubClose"); if(close) close.onclick=hubClose;
+  mask.onclick=ev=>{ if(ev.target===mask) hubClose(); };
+  document.addEventListener("keydown",ev=>{ if(ev.key==="Escape"&&hubKind) hubClose(); });
 }
 
 /* ===================== 通用浮窗：八向缩放 / 越界拖动 / 边缘回拉 =====================
