@@ -131,6 +131,11 @@
     padding:9px 11px;margin:0 0 7px}
   .hub-word b{font-size:15px;color:var(--brand);min-width:90px}
   .hub-word .hw-def{flex:1;font-size:13px;color:var(--sub)}
+  .hub-word .hw-mask{cursor:pointer;user-select:none;opacity:.55;font-style:italic}
+  .hub-word .hw-mask:hover{opacity:1;color:var(--brand)}
+  .hub-toggle{border:1px solid var(--line);background:var(--chip);border-radius:14px;padding:4px 11px;
+    font-size:12px;color:var(--brand);cursor:pointer;white-space:nowrap}
+  .hub-toggle:hover{border-color:var(--brand)}
   .hub-empty{padding:30px;text-align:center;color:var(--sub)}
   .hub-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -6387,10 +6392,21 @@ function renderHubAll(body,title,sub){
   };
   input.oninput=draw; draw();
 }
+/* 生词本显示模式：both=双语 / en=只看英文（藏中文）/ zh=只看中文（藏英文） */
+const VOCAB_VIEW_MODES=["both","en","zh"];
+const VOCAB_VIEW_LABEL={both:"👁 双语",en:"🔤 只看英文",zh:"🈶 只看中文"};
+let vocabViewMode=(()=>{
+  const m=(typeof settings!=="undefined"&&settings&&settings.vocabViewMode)
+        || (()=>{ try{ return (JSON.parse(localStorage.getItem(LS_SETTINGS)||"{}")||{}).vocabViewMode; }catch(e){ return null; } })();
+  return VOCAB_VIEW_MODES.indexOf(m)>=0 ? m : "both";
+})();
+function saveVocabViewMode(){
+  try{ if(typeof settings!=="undefined"&&settings) settings.vocabViewMode=vocabViewMode; saveSettings(); }catch(e){}
+}
 function renderHubVocab(body,title,sub){
   if(title) title.textContent="🚫 生词本";
   const words=[...unknownSet].sort();
-  if(sub) sub.textContent=words.length+" 词";
+  if(sub) sub.textContent=words.length+" 词"+(vocabViewMode!=="both"?" · "+VOCAB_VIEW_LABEL[vocabViewMode]:"");
   if(!words.length){ body.innerHTML='<div class="hub-empty">生词本是空的。做题时右键单词标记「不会」，它会收进这里。</div>'; return; }
   const tools=document.createElement("div"); tools.className="hub-tools";
   const test=document.createElement("button"); test.className="btn mini";
@@ -6402,13 +6418,33 @@ function renderHubVocab(body,title,sub){
     unknownSet.clear(); saveUnknown(); renderUnknownList(); renderHub();
     toast("生词本已清空");
   };
-  tools.appendChild(test); tools.appendChild(clear); body.appendChild(tools);
+  const toggle=document.createElement("button"); toggle.className="hub-toggle";
+  toggle.textContent=VOCAB_VIEW_LABEL[vocabViewMode]+" ⇄";
+  toggle.title="点击切换：双语 → 只看英文 → 只看中文";
+  toggle.onclick=()=>{
+    vocabViewMode=VOCAB_VIEW_MODES[(VOCAB_VIEW_MODES.indexOf(vocabViewMode)+1)%VOCAB_VIEW_MODES.length];
+    saveVocabViewMode(); renderHub();
+  };
+  tools.appendChild(toggle); tools.appendChild(test); tools.appendChild(clear); body.appendChild(tools);
   words.forEach(w=>{
     const hit=dictLookup(w), e=hit&&hit.entry;
+    const defText=e ? (String(e[0]||"")+" "+String(e[1]||"（暂无释义）")) : "（词典未收录）";
     const d=document.createElement("div"); d.className="hub-word";
     const b=document.createElement("b"); b.textContent=w;
     const def=document.createElement("span"); def.className="hw-def";
-    def.textContent=e ? (String(e[0]||"")+" "+String(e[1]||"（暂无释义）")) : "（词典未收录）";
+    // 隐藏的一侧显示占位，点一下就地显示
+    if(vocabViewMode==="zh"){
+      b.textContent="••••"; b.className="hw-mask"; b.title="点击查看单词";
+      b.onclick=()=>{ b.textContent=w; b.className=""; b.onclick=null; };
+    }else{
+      b.textContent=w;
+    }
+    if(vocabViewMode==="en"){
+      def.textContent="••••（点击显示释义）"; def.className="hw-def hw-mask"; def.title="点击查看中文";
+      def.onclick=()=>{ def.textContent=defText; def.className="hw-def"; def.onclick=null; };
+    }else{
+      def.textContent=defText;
+    }
     const rm=document.createElement("button"); rm.className="btn ghost mini"; rm.textContent="移除";
     rm.onclick=()=>{ unknownSet.delete(w); saveUnknown(); renderUnknownList(); renderHub(); };
     d.appendChild(b); d.appendChild(def); d.appendChild(rm); body.appendChild(d);
