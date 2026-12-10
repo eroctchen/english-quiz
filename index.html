@@ -3133,7 +3133,55 @@ function dictLookup(raw){
   }
   if(/ly$/.test(w)) forms.push(w.replace(/ly$/,""), w.replace(/ly$/,"e"));
   for(const f of forms){ if(D[f]) return {word:f, entry:D[f], typed:w}; }
+  /* 派生词缀还原：前缀 dis-/in-/im-/un-/re-/mis- 等，以及常见于词根上的
+     -tion/-ion/-tive/-ment/-ful/-ness/-ous/-able。先直减前缀，再「前缀+后缀」组合还原。
+     顺序保守→激进：命中词根即返回，避免把 already/indeed 之类误拆。 */
+  for(const f of dictAffixForms(w)){ if(D[f]) return {word:f, entry:D[f], typed:w}; }
   return null;
+}
+/* 常见派生词缀 → 可能词根（每个只给高概率候选，按可靠度排序） */
+const DERIV_PREFIXES=["dis","un","in","im","il","ir","re","mis","non","over","under","pre","fore","out","up","anti","inter","trans","super","sub","mid","co"];
+function dictAffixForms(w){
+  const out=[], seen={};
+  const push=x=>{ if(x && x.length>=2 && !seen[x]){ seen[x]=1; out.push(x); } };
+  // 去前缀：disagree→agree、inactive→active、unhappiness→happiness
+  for(const p of DERIV_PREFIXES){
+    if(w.indexOf(p)===0 && w.length>p.length+1) push(w.slice(p.length));
+  }
+  // 去后缀（词根还原）
+  const suf=[
+    [/ation$/, a=>[a.slice(0,-5), a.slice(0,-5)+"e"]],
+    [/ution$/, a=>[a.slice(0,-5)+"e"]],
+    [/tion$/,  a=>[a.slice(0,-4), a.slice(0,-4)+"e"]],
+    [/sion$/,  a=>[a.slice(0,-4), a.slice(0,-4)+"d", a.slice(0,-4)+"de"]],
+    [/ion$/,   a=>[a.slice(0,-3), a.slice(0,-3)+"e"]],
+    [/ity$/,   a=>[a.slice(0,-3)+"e", a.slice(0,-3)]],
+    [/ive$/,   a=>[a.slice(0,-3), a.slice(0,-3)+"e"]],
+    [/ment$/,  a=>[a.slice(0,-4), a.slice(0,-4)+"e"]],
+    [/ness$/,  a=>[a.slice(0,-4), a.slice(0,-4)+"y"]],
+    [/ful$/,   a=>[a.slice(0,-3), a.slice(0,-3)+"e"]],
+    [/ous$/,   a=>[a.slice(0,-3), a.slice(0,-3)+"y"]],
+    [/able$/,  a=>[a.slice(0,-4), a.slice(0,-4)+"e"]],
+    [/ible$/,  a=>[a.slice(0,-4), a.slice(0,-4)+"e"]],
+    [/al$/,    a=>[a.slice(0,-2), a.slice(0,-2)+"e"]]
+  ];
+  const stripSuf=x=>{ for(const [re,fn] of suf){ if(re.test(x)) fn(x).forEach(push); } };
+  stripSuf(w);
+  // 组合：先去前缀再去后缀（disconnected→connect、unhappiness→happy、inactivity→active）
+  const prefStripped=[];
+  for(const p of DERIV_PREFIXES){ if(w.indexOf(p)===0 && w.length>p.length+1) prefStripped.push(w.slice(p.length)); }
+  for(const ps of prefStripped){
+    push(ps); stripSuf(ps);
+    // 去前缀后再走一遍基础变形：disconnected→connected→connect、unplayed→played→play
+    if(/ies$/.test(ps)) push(ps.replace(/ies$/,"y"));
+    if(/ied$/.test(ps)) push(ps.replace(/ied$/,"y"));
+    if(/ed$/.test(ps)){ push(ps.replace(/ed$/,"")); push(ps.replace(/ed$/,"d"));
+      const m=ps.match(/^(.+)([bcdgklmnprt])\2ed$/); if(m) push(m[1]+m[2]); }
+    if(/ing$/.test(ps)){ push(ps.replace(/ing$/,"")); push(ps.replace(/ing$/,"e"));
+      const m=ps.match(/^(.+)([bcdfgklmnprt])\2ing$/); if(m) push(m[1]+m[2]); }
+    if(/s$/.test(ps) && !/ss$/.test(ps)) push(ps.replace(/s$/,""));
+  }
+  return out;
 }
 /* 编辑距离（带提前退出）：拼写差 1–2 个字母时给出相近词 */
 function editDistance(a,b,limit){
